@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0, 1 y 2 terminadas** (esqueleto, `.deb`, CAT, grabación FLAC, datos y reglas). |
-| **Versión del documento** | 15 (2026-12-10) |
-| **Siguiente paso** | Fase 3 del plan (§11): ventana principal |
+| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 3 terminadas**: ya se puede llevar un log a mano (sin CAT ni audio en la ventana). |
+| **Versión del documento** | 16 (2026-12-10) |
+| **Siguiente paso** | Fase 4 del plan (§11): display LED y medidor S |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
 Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
@@ -331,6 +331,8 @@ sugiere un intervalo de consulta, con un botón *Aplicar*.
 - Opciones en ⚙ → General → *Apariencia*: **Seguir el sistema** (por defecto), **Claro** u **Oscuro**.
 - El cambio se aplica **al instante**, sin reiniciar. Con *Seguir el sistema*, la app cambia sola si
   el usuario cambia el tema del escritorio con la app abierta.
+- *Claro* y *Oscuro* fijan una paleta propia de Qt (Fusion), porque no todos los escritorios Linux
+  respetan la petición de esquema de color; *Seguir el sistema* usa la paleta del escritorio.
 - El display LED es **siempre** verde sobre negro. El resto de elementos propios (medidor S, franjas
   de modo, tarjetas de adjuntos, subrayado ortográfico) tienen variantes clara y oscura con un
   contraste legible (WCAG AA).
@@ -706,6 +708,7 @@ se guarda dentro de la propia base de datos, así que no se usa `~/.config`.
 ```
 ~/.local/share/swl-notes/
 ├── swl-notes.sqlite
+├── dictionary.txt                   # palabras añadidas al diccionario (§4.8)
 └── multimedia/
     └── 2026/02/01/                  # fecha UTC de la escucha
         ├── L000123_rec1.flac
@@ -856,7 +859,7 @@ sus tests pasando en Docker.
 | **0. Esqueleto y build** ✅ | `git init`, `LICENSE`, estructura de §7.4, `pyproject.toml`, `debian/`, Dockerfile, Makefile, `.desktop` e icono provisional | `make` genera un `.deb` que pasa `lintian`, y `sudo make install` instala una ventana vacía "SWL Notes" que aparece en el menú |
 | **1. Prototipo de riesgos** ✅ | Cliente `rigctld` (gestionado y externo): leer y enviar frecuencia, modo y nivel. Grabación FLAC a 24 kHz con reducción desde 48 kHz. Scripts de prueba en línea de comandos | Con el FT-991A y el PL-880: tiempos CAT medidos, nivel S disponible sí/no, y una grabación FLAC sin artefactos |
 | **2. Datos y reglas** ✅ | Carpeta portable, SQLite y migraciones, plan de bandas, sesiones de 30 min, sugerencias de estación, papelera | Tests de bandas, sesiones (incluida la medianoche UTC) y sugerencias |
-| **3. Ventana principal** | Tema, árbol (etiquetas, orden, menús, buscador), los tres modos, estación, modo, idioma, SINPO, comentarios con ortografía; guardar, editar y eliminar | Se puede llevar un log completo **a mano**, sin CAT ni audio |
+| **3. Ventana principal** ✅ | Tema, árbol (etiquetas, orden, menús, buscador), los tres modos, estación, modo, idioma, SINPO, comentarios con ortografía; guardar, editar y eliminar | Se puede llevar un log completo **a mano**, sin CAT ni audio |
 | **4. Widgets propios** | Display LED (clic, rueda, teclado, acarreo) y medidor S (actual, media, mínimo y pico) | Tests de acarreo y préstamo; uso con ratón y teclado |
 | **5. Configuración y CAT** | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-991A, frecuencia y modo se sincronizan en ambos sentidos |
 | **6. Adjuntos** | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
@@ -923,6 +926,30 @@ y con eso salieron limpias 10 de 10.
   2027-01-01 00:10 queda en `d31, 23:50z`), que editar no reactiva una sesión, el orden de las
   sugerencias y la papelera real de Qt.
 
+**Fase 3 — resultado (2026-12-10):** `ui/` con la ventana principal.
+- **Árbol** Año › Mes › Sesión › Banda › Frecuencia, con meses en el idioma de la interfaz, sesión
+  activa en negrita, iconos de adjuntos y tooltips. Buscador por estación o kHz (acepta coma), menús
+  contextuales, teclado (Enter, F2, Supr), y el estado de despliegue se recuerda.
+- **Panel en tres modos** con franja de color (verde, gris, ámbar; ámbar también en Nueva escucha
+  cuando faltan menos de 5 min para que cierre la sesión) y "●" si hay cambios.
+  - *Nueva escucha*: tras guardar mantiene frecuencia y modo y vacía el resto.
+  - *Viendo* guarda una copia: pregunta si reutilizar el comentario y anota `copied_from_id`.
+  - *Editando* modifica la escucha sin cambiarla de sesión. Esc cancela.
+- **Guardar, Descartar y Cancelar** al cambiar de escucha o cerrar con cambios pendientes.
+  Eliminar pide confirmación con cifras, y el botón por defecto es Cancelar.
+- **Estación** con relleno automático en gris cursiva a los 400 ms, lista de anteriores a ±5 kHz;
+  al elegir una se sugieren su modo e idioma. El modo se sugiere también a partir de la banda.
+- **Idioma** editable y ordenado por uso, **SINPO** de 5 casillas con ⓘ, y **comentarios con
+  ortografía en español e inglés a la vez** (Hunspell vía pyenchant; ignora abreviaturas como
+  QSB o UNID).
+- La fila de equipo se recuerda entre usos. Barra de estado con avisos y reloj UTC. Geometría y
+  divisor se recuerdan.
+- **Tema** del sistema, claro u oscuro, aplicado al instante. Interfaz traducida al español.
+- Hasta la fase 4, la frecuencia se escribe en kHz en un campo grande; el display LED y el
+  medidor S lo sustituyen. Configuración, exportación, CAT y adjuntos aparecen desactivados con
+  un tooltip, hasta sus fases.
+- 173 tests (28 de interfaz, sin pantalla), también en el build de Docker.
+
 ---
 
 ## Anexo A — Registro de decisiones
@@ -966,6 +993,8 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 33 | Sin CMake: `pyproject.toml` + empaquetado Debian estándar (debhelper + dh-python), manteniendo `make && sudo make install` | §9 |
 | 34 | Límites de banda según la región UIT del radioescucha (1, 2, 3 o *Extendido*, que es la unión de las tres y el valor por defecto); al cambiarla se recalculan las bandas guardadas. Códigos `-ham` y tramos utilitarios `4-5MHz` | §5.2 |
 | 35 | Papelera con `QFile.moveToTrash` de Qt, sin dependencias nuevas | §5.4 |
+| 36 | Tema claro/oscuro con paleta Fusion explícita | §4.11 |
+| 37 | Diccionario personal en la carpeta portable (`dictionary.txt`) | §8.1 |
 
 ---
 

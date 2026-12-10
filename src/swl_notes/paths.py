@@ -10,6 +10,7 @@ from pathlib import Path
 DB_NAME = "swl-notes.sqlite"
 MEDIA_DIR = "multimedia"
 ENV_DATA_DIR = "SWL_NOTES_DIR"
+PERSONAL_DICT_NAME = "dictionary.txt"  # personal spelling words, portable with the log
 
 
 def default_data_dir() -> Path:

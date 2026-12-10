@@ -8,8 +8,8 @@ import os
 import sys
 from importlib import resources
 
-from PySide6.QtCore import QLibraryInfo, QLocale, Qt, QTranslator
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow
+from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+from PySide6.QtWidgets import QApplication
 
 from swl_notes import __version__
 from swl_notes.db import Store, open_database
@@ -61,16 +61,9 @@ def install_translations(app: QApplication, language: str) -> bool:
     return loaded
 
 
-class MainWindow(QMainWindow):
-    """Main window. Phase 0: an empty placeholder."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setWindowTitle(self.tr("SWL Notes"))
-        placeholder = QLabel(self.tr("SWL Notes {version} — under construction").format(version=__version__))
-        placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setCentralWidget(placeholder)
-        self.resize(1200, 800)
+def current_language() -> str:
+    # Until the settings dialog exists (phase 5), the language can be forced with SWL_NOTES_LANG.
+    return os.environ.get("SWL_NOTES_LANG", DEFAULT_LANGUAGE)
 
 
 def create_application(argv: list[str]) -> QApplication:
@@ -79,8 +72,7 @@ def create_application(argv: list[str]) -> QApplication:
     app.setApplicationVersion(__version__)
     app.setDesktopFileName(APP_ID)
     app.setStyle("Fusion")
-    # Until the settings dialog exists (phase 5), the language can be forced with SWL_NOTES_LANG.
-    install_translations(app, os.environ.get("SWL_NOTES_LANG", DEFAULT_LANGUAGE))
+    install_translations(app, current_language())
     return app
 
 
@@ -97,10 +89,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     app = create_application(argv)
     data_dir = ensure_data_dir(resolve_data_dir(args.data_dir))
-    conn = open_database(data_dir / DB_NAME, os.environ.get("SWL_NOTES_LANG", DEFAULT_LANGUAGE))
-    sessions = SessionService(Store(conn))
+    conn = open_database(data_dir / DB_NAME, current_language())
+    store = Store(conn)
+    sessions = SessionService(store)
     app.aboutToQuit.connect(sessions.cleanup_on_exit)
-    window = MainWindow()
+    from swl_notes.ui.main_window import MainWindow  # after QApplication exists
+
+    window = MainWindow(store, data_dir, current_language())
     window.show()
     try:
         return app.exec()

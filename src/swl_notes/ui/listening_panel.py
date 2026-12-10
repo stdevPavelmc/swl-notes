@@ -1,0 +1,327 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Right-hand panel: mode strip, equipment, frequency and the listening's data (IDEA.md §4.2, §4.3)."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFormLayout,
+    QFrame,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from swl_notes.db.store import Listening, StationCandidate
+from swl_notes.domain.bands import band_for
+from swl_notes.ui import theme
+from swl_notes.ui.fields import (
+    AutoFillTimer,
+    EditableCombo,
+    FrequencyEntry,
+    ModeCombo,
+    SinpoField,
+    StationField,
+)
+from swl_notes.ui.spell import SpellChecker, SpellTextEdit
+
+NEW, VIEWING, EDITING = "new", "viewing", "editing"
+
+
+class ModeStrip(QFrame):
+    editClicked = Signal()
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("modeStrip")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(10, 6, 6, 6)
+        self.dot = QLabel("●")
+        self.title = QLabel()
+        font = self.title.font()
+        font.setBold(True)
+        self.title.setFont(font)
+        self.info = QLabel()
+        self.dirty = QLabel("●")
+        self.dirty.setToolTip(self.tr("Unsaved changes"))
+        self.dirty.hide()
+        self.edit_button = QPushButton(self.tr("✎ Edit"))
+        self.edit_button.setToolTip(self.tr("Edit this listening (Ctrl+E, F2)"))
+        self.edit_button.clicked.connect(self.editClicked)
+        for w in (self.dot, self.title, self.info, self.dirty):
+            row.addWidget(w)
+        row.addStretch(1)
+        row.addWidget(self.edit_button)
+
+    def set_state(self, mode: str, title: str, info: str, dirty: bool, closing: bool = False) -> None:
+        colors = theme.strip_colors("closing" if closing and mode == NEW else mode)
+        self.setStyleSheet(
+            f"#modeStrip {{ background: {colors.background}; border-left: 4px solid {colors.border}; }}"
+            f"#modeStrip QLabel {{ color: {colors.text}; }}"
+        )
+        self.dot.setStyleSheet(f"color: {colors.border};")
+        self.title.setText(title)
+        self.info.setText(info)
+        self.dirty.setVisible(dirty)
+        self.edit_button.setEnabled(mode == VIEWING)
+
+
+class EquipmentCombo(QComboBox):
+    """Drop-down of locations / radios / antennas; item data is the id (None = not set)."""
+
+    def set_items(self, rows, none_text: str) -> None:
+        current = self.current_id()
+        self.blockSignals(True)
+        self.clear()
+        self.addItem(none_text, None)
+        for row in rows:
+            self.addItem(row["name"], row["id"])
+        self.blockSignals(False)
+        self.set_current_id(current)
+
+    def current_id(self) -> int | None:
+        return self.currentData()
+
+    def set_current_id(self, item_id: int | None, fallback_name: str | None = None) -> None:
+        index = self.findData(item_id)
+        if index < 0 and item_id is not None and fallback_name:  # archived item of an old listening
+            self.addItem(fallback_name, item_id)
+            index = self.count() - 1
+        self.setCurrentIndex(max(index, 0))
+
+
+class ListeningPanel(QWidget):
+    changed = Signal()  # any user edit
+    frequencyChanged = Signal(int)
+    autoFillDue = Signal(int)  # frequency (Hz) settled ~400 ms
+    candidateAccepted = Signal(object)  # StationCandidate
+    saveRequested = Signal()
+    discardRequested = Signal()
+    editRequested = Signal()
+    equipmentChanged = Signal()
+
+    def __init__(self, checker: SpellChecker, parent=None) -> None:
+        super().__init__(parent)
+        self.mode = NEW
+        self.source: Listening | None = None  # listening shown in Viewing / Editing
+        self.dirty = False
+        self._loading = False
+        self.region = "extended"
+
+        self.strip = ModeStrip()
+        self.strip.editClicked.connect(self.editRequested)
+
+        # Equipment row
+        self.location = EquipmentCombo()
+        self.radio = EquipmentCombo()
+        self.antenna = EquipmentCombo()
+        self.audio = QComboBox()
+        self.audio.addItem(self.tr("(recording arrives in a later version)"))
+        self.audio.setEnabled(False)
+        self.cat = QLabel(self.tr("● CAT"))
+        self.cat.setEnabled(False)
+        self.cat.setToolTip(self.tr("CAT control arrives in a later version."))
+        equipment = QHBoxLayout()
+        for text, widget in ((self.tr("Location"), self.location), (self.tr("Radio"), self.radio),
+                             (self.tr("Antenna"), self.antenna), (self.tr("Audio rec"), self.audio)):
+            label = QLabel(text)
+            label.setBuddy(widget)
+            equipment.addWidget(label)
+            equipment.addWidget(widget, 1)
+        equipment.addWidget(self.cat)
+        for combo in (self.location, self.radio, self.antenna):
+            combo.activated.connect(lambda _i: self.equipmentChanged.emit())
+
+        # Frequency row (phase 4 replaces the entry with the LED display and adds the S-meter)
+        self.freq = FrequencyEntry()
+        self.band_label = QLabel()
+        self.mode_badge = QLabel()
+        for badge in (self.band_label, self.mode_badge):
+            badge.setMinimumWidth(56)
+            badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            badge.setFrameShape(QFrame.Shape.StyledPanel)
+        freq_row = QHBoxLayout()
+        freq_label = QLabel(self.tr("Frequency (kHz)"))
+        freq_label.setBuddy(self.freq)
+        freq_row.addWidget(freq_label)
+        freq_row.addWidget(self.freq)
+        freq_row.addWidget(self.band_label)
+        freq_row.addWidget(self.mode_badge)
+        freq_row.addStretch(1)
+        self.smeter = QLabel(self.tr("S-meter: needs a radio with CAT"))
+        self.smeter.setEnabled(False)
+        self.smeter.setToolTip(self.tr("The signal meter works with radios that report their level by CAT."))
+        freq_row.addWidget(self.smeter)
+
+        # Listening data
+        self.station = StationField()
+        self.station_hint = QLabel()
+        self.station_hint.setEnabled(False)
+        station_row = QHBoxLayout()
+        station_row.addWidget(self.station, 1)
+        station_row.addWidget(self.station_hint)
+        self.modulation = ModeCombo()
+        self.language = EditableCombo()
+        self.language.setMinimumWidth(180)
+        self.sinpo = SinpoField()
+        details = QHBoxLayout()
+        details.addWidget(self.modulation)
+        details.addWidget(self.language)
+        details.addSpacing(20)
+        sinpo_label = QLabel("SINPO")
+        sinpo_label.setBuddy(self.sinpo.boxes[0])
+        details.addWidget(sinpo_label)
+        details.addWidget(self.sinpo)
+        details.addStretch(1)
+        self.comments = SpellTextEdit(checker)
+        self.comments.setPlaceholderText(self.tr("Comments… (Enter = new line, Ctrl+Enter = save)"))
+        self.comments.submitted.connect(self.saveRequested)
+
+        form = QFormLayout()
+        form.addRow(self.tr("Station"), station_row)
+        form.addRow(self.tr("Mode · Language"), details)
+        form.addRow(self.tr("Comments"), self.comments)
+        form.labelForField(station_row).setBuddy(self.station)
+        form.labelForField(details).setBuddy(self.modulation)
+
+        attachments = QGroupBox(self.tr("Attachments"))
+        attachments.setEnabled(False)
+        attachments.setToolTip(self.tr("Recordings and images arrive in a later version."))
+        att_row = QHBoxLayout(attachments)
+        att_row.addWidget(QLabel(self.tr("Recordings and images arrive in a later version.")))
+
+        self.discard_button = QPushButton(self.tr("Discard"))
+        self.save_button = QPushButton(self.tr("Save  (Ctrl+Enter)"))
+        self.save_button.setDefault(True)
+        self.discard_button.clicked.connect(self.discardRequested)
+        self.save_button.clicked.connect(self.saveRequested)
+        actions = QHBoxLayout()
+        actions.addStretch(1)
+        actions.addWidget(self.discard_button)
+        actions.addWidget(self.save_button)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.strip)
+        layout.addLayout(equipment)
+        layout.addLayout(freq_row)
+        layout.addLayout(form, 1)
+        layout.addWidget(attachments)
+        layout.addLayout(actions)
+        self.comments.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+
+        self.auto_timer = AutoFillTimer(self)
+        self.auto_timer.timeout.connect(lambda: self.autoFillDue.emit(self.freq.frequency_hz()))
+        self.freq.frequencyChanged.connect(self._on_frequency)
+        self.station.candidateAccepted.connect(self.candidateAccepted)
+        self.modulation.currentTextChanged.connect(lambda t: self.mode_badge.setText(t.strip()))
+        for signal in (self.freq.textEdited, self.station.lineEdit().textEdited, self.station.activated,
+                       self.modulation.currentTextChanged, self.language.currentTextChanged,
+                       self.sinpo.changed, self.comments.textChanged, self.radio.activated,
+                       self.antenna.activated):
+            signal.connect(self._mark_dirty)
+
+        self.setTabOrder(self.freq, self.station)
+        self.setTabOrder(self.station, self.modulation)
+        self.setTabOrder(self.modulation, self.language)
+        self.setTabOrder(self.language, self.sinpo.boxes[0])
+        self.setTabOrder(self.sinpo.boxes[-1], self.comments)
+        self.setTabOrder(self.comments, self.save_button)
+
+    # -- state ----------------------------------------------------------------------
+    def _mark_dirty(self, *_args) -> None:
+        if self._loading:
+            return
+        if not self.dirty:
+            self.dirty = True
+            self.changed.emit()
+
+    def _on_frequency(self, hz: int) -> None:
+        self.band_label.setText(band_for(hz, self.region).label if hz > 0 else "")
+        self.frequencyChanged.emit(hz)
+        if not self._loading:
+            self.auto_timer.start()
+
+    def set_mode(self, mode: str) -> None:
+        self.mode = mode
+        session_fields = mode != VIEWING
+        self.location.setEnabled(mode == NEW)
+        self.radio.setEnabled(session_fields)
+        self.antenna.setEnabled(session_fields)
+        self.discard_button.setText(self.tr("Cancel  (Esc)") if mode == EDITING else self.tr("Discard"))
+
+    def values(self) -> dict:
+        """Fields to store. Raises ValueError for an invalid SINPO."""
+        return {
+            "station": self.station.value(),
+            "mode": self.modulation.value(),
+            "language": self.language.value(),
+            "sinpo": self.sinpo.value(),
+            "comments": self.comments.toPlainText().rstrip(),
+            "radio_id": self.radio.current_id(),
+            "antenna_id": self.antenna.current_id(),
+        }
+
+    def load(self, lst: Listening, radio_name: str | None = None, antenna_name: str | None = None,
+             location_id: int | None = None, location_name: str | None = None) -> None:
+        self._loading = True
+        try:
+            self.source = lst
+            self.freq.set_frequency_hz(lst.freq_hz)
+            self.station.set_candidates([])
+            self.station.set_value(lst.station)
+            self.modulation.set_value(lst.mode)
+            self.language.set_value(lst.language)
+            self.sinpo.set_value(lst.sinpo)
+            self.comments.setPlainText(lst.comments)
+            self.radio.set_current_id(lst.radio_id, radio_name)
+            self.antenna.set_current_id(lst.antenna_id, antenna_name)
+            self.location.set_current_id(location_id, location_name)
+            self.modulation.touched = self.language.touched = True
+        finally:
+            self._loading = False
+        self.auto_timer.stop()
+        self.dirty = False
+
+    def clear_for_new(self, keep_frequency: bool = True) -> None:
+        """Fresh *New listening*: keep frequency and mode (the radio is still tuned there)."""
+        self._loading = True
+        try:
+            self.source = None
+            if not keep_frequency:
+                self.freq.clear()
+            self.station.set_candidates([])
+            self.station.set_value("")
+            self.language.set_value("")
+            self.sinpo.set_value(None)
+            self.comments.clear()
+            self.modulation.touched = self.language.touched = False
+        finally:
+            self._loading = False
+        self.dirty = False
+        if self.freq.frequency_hz():
+            self.auto_timer.start()
+
+    def apply_candidate(self, cand: StationCandidate) -> None:
+        """Accepting a previous station also suggests its mode and language if untouched."""
+        self._loading = True
+        try:
+            if not self.modulation.touched and cand.mode:
+                self.modulation.set_value(cand.mode)
+            if not self.language.touched and cand.language:
+                self.language.set_value(cand.language)
+        finally:
+            self._loading = False
+
+    def suggest_mode(self, mode: str | None) -> None:
+        """Without CAT: last mode used in the band, unless the user already chose one."""
+        if mode and not self.modulation.touched:
+            self._loading = True
+            try:
+                self.modulation.set_value(mode)
+            finally:
+                self._loading = False

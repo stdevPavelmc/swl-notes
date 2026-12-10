@@ -44,7 +44,7 @@ src/swl_notes/i18n/%.qm: translations/%.ts
 
 # Refresh the .ts files with the strings currently marked with tr() in the code.
 i18n: image
-	$(DOCKER_RUN) sh -c 'pyside6-lupdate $$(find src -name "*.py" | sort) -ts $(TS_FILES)'
+	$(DOCKER_RUN) sh -c 'pyside6-lupdate $$(find src -name "*.py" | sort) -no-obsolete -ts $(TS_FILES)'
 
 run: qm
 	@python3 -c 'import PySide6.QtWidgets' 2>/dev/null || { \

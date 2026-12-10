@@ -332,6 +332,17 @@ class Store:
         ).fetchall()
         return [_attachment(r) for r in rows]
 
+    def attachment_kinds(self) -> dict[int, set[str]]:
+        """For the tree icons: listening id -> {'audio', 'image'}."""
+        kinds: dict[int, set[str]] = {}
+        for r in self.conn.execute("SELECT DISTINCT listening_id, kind FROM attachment"):
+            kinds.setdefault(r["listening_id"], set()).add(r["kind"])
+        return kinds
+
+    def names(self, table: str) -> dict[int, str]:
+        """id -> name for location, radio or antenna, archived included (for labels and tooltips)."""
+        return {r["id"]: r["name"] for r in self.list_items(table, include_archived=True)}
+
     def next_attachment_index(self, listening_id: int, kind: str) -> int:
         """1 + the highest index used so far (``_rec3`` -> 4), so deleted numbers are never reused."""
         tag = {"audio": "rec", "image": "img"}[kind]
