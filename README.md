@@ -27,6 +27,17 @@ Other targets:
 
 To try the Spanish interface before the settings dialog exists: `SWL_NOTES_LANG=es make run`.
 
+## Diagnostic tools
+
+```
+PYTHONPATH=src python3 -m swl_notes.tools.cat_probe --port 4532          # existing rigctld
+PYTHONPATH=src python3 -m swl_notes.tools.cat_probe --model 1035 --serial /dev/ttyUSB0 --baud 38400   # FT-991A
+PYTHONPATH=src python3 -m swl_notes.tools.audio_probe --list
+PYTHONPATH=src python3 -m swl_notes.tools.audio_probe --device "USB" --seconds 15
+```
+
+The CAT client is receive-only: it has no PTT or other transmit commands.
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

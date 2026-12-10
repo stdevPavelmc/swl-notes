@@ -60,7 +60,7 @@
   <div class="body">
     <div class="list">
       <div class="items">
-        <div class="it sel"><span>Yaesu FT-100D</span><small>CAT</small></div>
+        <div class="it sel"><span>Yaesu FT-991A</span><small>CAT</small></div>
         <div class="it"><span>TECSUN PL-880</span><small>manual</small></div>
         <div class="it arch"><span>Grundig S350</span><small>archivado</small></div>
       </div>
@@ -69,7 +69,7 @@
 
     <div class="form">
       <div class="grid">
-        <span class="lbl">Nombre</span><span class="input" style="width:320px">Yaesu FT-100D</span>
+        <span class="lbl">Nombre</span><span class="input" style="width:320px">Yaesu FT-991A</span>
         <span class="lbl"></span><span class="check"><i>✓</i>Este radio soporta control CAT (hamlib)</span>
       </div>
 
@@ -79,13 +79,13 @@
           <span class="radio on"><i></i><b>Lanzar rigctld (gestionado por SWL Notes)</b></span>
           <div class="sub">La app arranca rigctld al seleccionar este radio y lo detiene al salir o al cambiar de radio.</div>
           <div class="grid" style="margin-top:10px">
-            <span class="lbl">Modelo hamlib</span><span class="combo" style="width:320px">🔍 Yaesu FT-100</span>
+            <span class="lbl">Modelo hamlib</span><span class="combo" style="width:320px">🔍 Yaesu FT-991</span>
             <span class="lbl">Puerto serie</span><span class="row2"><span class="combo" style="width:180px">/dev/ttyUSB0</span>
-              <span class="lbl" style="margin-left:14px">Baudios</span><span class="combo" style="min-width:80px">4800</span></span>
+              <span class="lbl" style="margin-left:14px">Baudios</span><span class="combo" style="min-width:80px">38400</span></span>
             <span class="lbl">Formato</span><span class="row2"><span class="lbl">Bits</span><span class="combo" style="min-width:50px">8</span>
               <span class="lbl" style="margin-left:10px">Paridad</span><span class="combo" style="min-width:90px">Ninguna</span>
               <span class="lbl" style="margin-left:10px">Stop</span><span class="combo" style="min-width:50px">2</span></span>
-            <span class="lbl">Handshake</span><span class="row2"><span class="combo" style="min-width:110px">Ninguno</span>
+            <span class="lbl">Handshake</span><span class="row2"><span class="combo" style="min-width:110px">Hardware</span>
               <span class="lbl" style="margin-left:14px">Dirección CI-V</span><span class="input" style="width:80px;color:#9aa0a6">—</span></span>
           </div>
         </div>
@@ -101,8 +101,8 @@
       <div class="group">
         <span class="gt">▾ Avanzado — tiempos CAT</span>
         <table class="adv">
-          <tr><td>Sondeo de frecuencia</td><td><span class="spin"><span>500 ms</span><b>▲▼</b></span></td><td class="muted">Radios lentos como el FT-100D: 500–1000 ms</td></tr>
-          <tr><td>Sondeo de nivel S</td><td><span class="spin"><span>500 ms</span><b>▲▼</b></span></td><td class="muted">0 = desactivado (si el radio no reporta nivel)</td></tr>
+          <tr><td>Sondeo de frecuencia</td><td><span class="spin"><span>250 ms</span><b>▲▼</b></span></td><td class="muted">Radios lentos (antiguos, 4800 bps): 500–1000 ms</td></tr>
+          <tr><td>Sondeo de nivel S</td><td><span class="spin"><span>250 ms</span><b>▲▼</b></span></td><td class="muted">0 = desactivado (si el radio no reporta nivel)</td></tr>
           <tr><td>Debounce al enviar</td><td><span class="spin"><span>150 ms</span><b>▲▼</b></span></td><td class="muted">Espera tras el último giro de la rueda</td></tr>
           <tr><td>Timeout · Reintentos</td><td><span class="spin"><span>1000 ms</span><b>▲▼</b></span></td><td class="muted"><span class="spin"><span>2</span><b>▲▼</b></span> &nbsp;hamlib <code>timeout</code> / <code>retry</code></td></tr>
           <tr><td>Retardo entre bytes · tras comando</td><td><span class="spin"><span>0 ms</span><b>▲▼</b></span></td><td class="muted"><span class="spin"><span>0 ms</span><b>▲▼</b></span> &nbsp;hamlib <code>write_delay</code> / <code>post_write_delay</code></td></tr>
@@ -111,7 +111,7 @@
 
       <div class="test">
         <span class="tbtn">⟳ Probar conexión</span>
-        <div class="result">✓ <b>5 024.800 kHz · AM · S7</b> — respuesta media <b>210 ms</b> → sondeo sugerido <b>500 ms</b> &nbsp;[Aplicar]</div>
+        <div class="result">✓ <b>5 024.800 kHz · AM · S7</b> — respuesta media <b>4 ms</b> → sondeo sugerido <b>250 ms</b> &nbsp;[Aplicar]</div>
       </div>
     </div>
   </div>

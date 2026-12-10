@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Estado** | Diseño cerrado y mockup aprobado. **Fase 0 terminada** (versión 0.1.0: esqueleto y `.deb`). |
-| **Versión del documento** | 12 (2026-12-10) |
-| **Siguiente paso** | Fase 1 del plan (§11): prototipo de CAT y grabación con los radios reales |
+| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 y 1 terminadas** (esqueleto, `.deb`, cliente CAT y grabación FLAC). |
+| **Versión del documento** | 14 (2026-12-10) |
+| **Siguiente paso** | Fase 2 del plan (§11) |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
 Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
@@ -442,7 +442,7 @@ archivo no cambie según el idioma de la interfaz.
 
 ```
 date_utc,time_utc,freq_khz,band,mode,station,language,sinpo,s_avg,s_now,s_min,s_peak,location,grid,radio,antenna,session,comments,attachments
-2026-02-01,21:05,5024.8,49m,AM,Radio Rebelde,Español,44344,S6,S7,S5,S8,Casa,FL03,FT-100D,Hilo largo,d1 21:02z,"Noticiero nacional, QSB lento",rec1.flac;img1.png
+2026-02-01,21:05,5024.8,49m,AM,Radio Rebelde,Español,44344,S6,S7,S5,S8,Casa,FL03,FT-991A,Hilo largo,d1 21:02z,"Noticiero nacional, QSB lento",rec1.flac;img1.png
 ```
 
 Opciones:
@@ -484,7 +484,7 @@ RX session for February 1, 2026 from 2102 UTC
 
 Legend for the radios/antennas:
 
-* [RA]: Yaesu FT-100D
+* [RA]: Yaesu FT-991A
 * [RB]: TECSUN PL-880
 * [AA]: Hilo largo
 * [AB]: Telescópica integrada
@@ -531,7 +531,7 @@ Legend for the radios/antennas:
 
 | Caso | Cabecera | Etiqueta en cada línea |
 |---|---|---|
-| 1 radio y 1 antena | `Radio: Yaesu FT-100D · Antenna: Hilo largo`, sin códigos | ninguna |
+| 1 radio y 1 antena | `Radio: Yaesu FT-991A · Antenna: Hilo largo`, sin códigos | ninguna |
 | Varios radios, 1 antena | Leyenda `[RA]`, `[RB]`… y `Antenna: …` | `[RA]` |
 | 1 radio, varias antenas | `Radio: …` y leyenda `[AA]`, `[AB]`… | `[AA]` |
 | Varios radios y varias antenas | Leyenda completa | `[RA/AA]` |
@@ -588,7 +588,7 @@ Todas las dependencias existen como paquetes de **Ubuntu 26.04**, así que no ha
 
 | Parámetro | Por defecto | Notas |
 |---|---|---|
-| Consulta de frecuencia y modo | 250 ms | Para radios lentos como el FT-100D, 500–1000 ms |
+| Consulta de frecuencia y modo | 250 ms | Para radios lentos (modelos antiguos a 4800 bps), 500–1000 ms. El FT-991A va bien con 250 ms |
 | Consulta de nivel S | 250 ms | 0 = desactivado |
 | Espera antes de enviar | 150 ms | Tras el último giro de la rueda, para no saturar el radio |
 | Timeout | 1000 ms | Modo gestionado: opción `timeout` de hamlib. Modo externo: timeout del socket |
@@ -795,7 +795,7 @@ encuentran igual con la app instalada que con `make run`.
 |---|---|---|
 | El radio no informa del nivel S, o lo hace mal calibrado | *Probar conexión* con cada radio (fase 1) | Medidor desactivado; se usa SINPO |
 | El diezmado de 48 a 24 kHz introduce *aliasing* audible | Escuchar una grabación real (fase 1) | Ajustar el filtro (el audio útil está por debajo de 10 kHz) |
-| Un radio lento (FT-100D) se satura con las consultas | Medir el tiempo de respuesta (fase 1) | Intervalos configurables por radio (§7.2) |
+| Un radio lento (modelos antiguos a 4800 bps) se satura con las consultas | Medir el tiempo de respuesta (fase 1) | Intervalos configurables por radio (§7.2) |
 
 ---
 
@@ -807,11 +807,11 @@ sus tests pasando en Docker.
 | Fase | Contenido | Resultado verificable |
 |---|---|---|
 | **0. Esqueleto y build** ✅ | `git init`, `LICENSE`, estructura de §7.4, `pyproject.toml`, `debian/`, Dockerfile, Makefile, `.desktop` e icono provisional | `make` genera un `.deb` que pasa `lintian`, y `sudo make install` instala una ventana vacía "SWL Notes" que aparece en el menú |
-| **1. Prototipo de riesgos** | Cliente `rigctld` (gestionado y externo): leer y enviar frecuencia, modo y nivel. Grabación FLAC a 24 kHz con reducción desde 48 kHz. Scripts de prueba en línea de comandos | Con el FT-100D y el PL-880: tiempos CAT medidos, nivel S disponible sí/no, y una grabación FLAC sin artefactos |
+| **1. Prototipo de riesgos** ✅ | Cliente `rigctld` (gestionado y externo): leer y enviar frecuencia, modo y nivel. Grabación FLAC a 24 kHz con reducción desde 48 kHz. Scripts de prueba en línea de comandos | Con el FT-991A y el PL-880: tiempos CAT medidos, nivel S disponible sí/no, y una grabación FLAC sin artefactos |
 | **2. Datos y reglas** | Carpeta portable, SQLite y migraciones, plan de bandas, sesiones de 30 min, sugerencias de estación, papelera | Tests de bandas, sesiones (incluida la medianoche UTC) y sugerencias |
 | **3. Ventana principal** | Tema, árbol (etiquetas, orden, menús, buscador), los tres modos, estación, modo, idioma, SINPO, comentarios con ortografía; guardar, editar y eliminar | Se puede llevar un log completo **a mano**, sin CAT ni audio |
 | **4. Widgets propios** | Display LED (clic, rueda, teclado, acarreo) y medidor S (actual, media, mínimo y pico) | Tests de acarreo y préstamo; uso con ratón y teclado |
-| **5. Configuración y CAT** | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-100D, frecuencia y modo se sincronizan en ambos sentidos |
+| **5. Configuración y CAT** | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-991A, frecuencia y modo se sincronizan en ambos sentidos |
 | **6. Adjuntos** | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
 | **7. Exportación y copia** | CSV, ADIF (`.adi` / `.adx`), Human Text, portapapeles y copia `.zip` | Los exportes de una sesión de prueba coinciden con los ejemplos de §6 |
 | **8. Idiomas y acabado** | Traducción al español, aviso de reinicio, icono definitivo, README, revisión de usabilidad | `.deb` 1.0.0 instalable, en inglés y en español |
@@ -825,6 +825,39 @@ con 3 tests y `lintian` sin avisos. Se comprobó en un contenedor Ubuntu 26.04 l
 paquete se instala con todas sus dependencias, arranca, carga la traducción al español y se
 desinstala. Mientras no exista el diálogo de configuración, el idioma se puede forzar con
 `SWL_NOTES_LANG=es`.
+
+**Fase 1 — resultado (2026-12-10):** paquetes `swl_notes.cat` (cliente `rigctld` con protocolo
+extendido `+`, proceso gestionado en un puerto libre, modos normalizados, S-meter) y
+`swl_notes.audio` (captura a 24 kHz nativa o 48 kHz con diezmado FIR 2:1, estéreo → mono,
+FLAC 16 bits escrito en streaming, límite de duración). El cliente **no tiene ningún comando de
+transmisión** (ni PTT ni CW), y un test lo vigila. Herramientas de prueba:
+`python3 -m swl_notes.tools.cat_probe` y `python3 -m swl_notes.tools.audio_probe`.
+40 tests, incluidos los de CAT contra el radio simulado de hamlib (modelo 1) y contra un FT-991A emulado.
+
+Medido con el **FT-991A** (rigctld externo, hamlib 4.6.5, modelo 1035, 38400 bps):
+frecuencia y modo < 1 ms (rigctld los sirve de su caché), `STRENGTH` ≈ 4 ms, escritura de
+frecuencia y lectura de vuelta correctas. Intervalo de sondeo sugerido: 250 ms para ambos.
+
+Audio del FT-991A: su códec USB (Burr-Brown PCM2903B, en el mismo concentrador USB que el puerto
+serie CP2105) **solo captura a 48 kHz estéreo**, con el mismo audio en los dos canales
+(correlación 1,000), así que la mezcla a mono no pierde nada. Si se piden 24 kHz, los remuestrea
+PipeWire. Las dos rutas (remuestreo de PipeWire y diezmado propio desde 48 kHz) dan grabaciones
+limpias: en AM con filtro de 9 kHz el audio útil llega a ~5 kHz y por encima solo hay ruido de
+fondo a −60…−65 dB, sin alias ni recortes. ≈ 1,1 MiB por minuto. 
+
+`rigctld` gestionado por la app: como el puerto serie del FT-991A está en uso por otro
+`rigctld`, se probó con un **FT-991A simulado** (`tests/fake_ft991.py`, protocolo CAT de Yaesu
+sobre un pseudo-terminal). El `rigctld` modelo 1035 a 38400 bps arranca en ~1,4 s, lee y cambia
+frecuencia y modo, lee el S-meter, se detiene limpio y **no envía ningún comando de
+transmisión**. Queda como test automático. Valores de hamlib para el FT-991: 8N2, handshake
+hardware, timeout 2000 ms, 3 reintentos.
+
+PL-880 (sin CAT), por el micrófono 1 del sistema (*Ryzen HD Audio Controller Digital
+Microphone*, 48 kHz en el hardware): grabación limpia, RMS ≈ −23 dBFS y ruido por encima de
+8 kHz a −36 dB (es un micrófono captando un altavoz). En la ruta de 24 kHz que remuestrea
+PipeWire, este micrófono suelta a veces **un chasquido a fondo de escala en los primeros
+~300 ms**: 2 de 4 grabaciones lo tenían. Por eso el grabador **descarta los primeros 350 ms**,
+y con eso salieron limpias 10 de 10.
 
 ---
 

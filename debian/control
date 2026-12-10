@@ -12,6 +12,9 @@ Build-Depends:
  python3-pytest <!nocheck>,
  python3-pyside6.qtwidgets <!nocheck>,
  python3-pyside6.qtmultimedia <!nocheck>,
+ python3-numpy <!nocheck>,
+ python3-soundfile <!nocheck>,
+ libhamlib-utils <!nocheck>,
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 
