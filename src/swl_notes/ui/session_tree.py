@@ -320,8 +320,6 @@ class SessionTree(QWidget):
             actions[-1].setShortcut(QKeySequence(Qt.Key.Key_F2))
         else:
             export = QAction(self.tr("Export…"), self)
-            export.setEnabled(False)  # phase 7
-            export.setToolTip(self.tr("Export arrives in a later version."))
             export.triggered.connect(lambda _=False, k=key: self.exportRequested.emit(k))
             actions.append(export)
         delete = QAction(self.tr("Delete…"), self)

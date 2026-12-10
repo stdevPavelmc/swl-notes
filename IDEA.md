@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 6 terminadas**: configuración, CAT en vivo y adjuntos (grabaciones e imágenes); falta la exportación. |
-| **Versión del documento** | 20 (2026-12-10) |
-| **Siguiente paso** | Fase 7 del plan (§11): exportación y copia |
+| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 7 terminadas**: configuración, CAT en vivo, adjuntos y exportación (CSV, ADIF, Human Text) con copia de seguridad. |
+| **Versión del documento** | 21 (2026-12-10) |
+| **Siguiente paso** | Fase 8 del plan (§11): horarios EiBi |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
 Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
@@ -604,7 +604,7 @@ archivo no cambie según el idioma de la interfaz.
 
 ```
 date_utc,time_utc,freq_khz,band,mode,station,language,sinpo,s_avg,s_now,s_min,s_peak,location,grid,radio,antenna,session,comments,attachments
-2026-02-01,21:05,5024.8,49m,AM,Radio Rebelde,Español,44344,S6,S7,S5,S8,Casa,FL03,FT-991A,Hilo largo,d1 21:02z,"Noticiero nacional, QSB lento",rec1.flac;img1.png
+2026-02-01,21:05,5024.8,60m,AM,Radio Rebelde,Español,44344,S6,S7,S5,S8,Casa,FL03,FT-991A,Hilo largo,d1 21:02z,"Noticiero nacional, QSB lento",L000002_rec1.flac;L000002_img1.png
 ```
 
 Opciones:
@@ -628,7 +628,7 @@ acentos, como en *Radio Martí*) y en **`.adx`** (XML, UTF-8: los conserva con l
 | `RST_RCVD` | SINPO (`44344`) |
 | `COMMENT`, `NOTES` | Comentarios (en una línea, o multilínea) |
 | `STATION_CALLSIGN`, `OPERATOR` | Indicativo del radioescucha, si tiene |
-| `MY_GRIDSQUARE`, `MY_CITY`, `MY_STATE`, `MY_COUNTRY` | Perfil de escucha |
+| `MY_GRIDSQUARE`, `MY_CITY`, `MY_COUNTRY` | Perfil de escucha (la provincia va en `APP_SWLNOTES_PROVINCE`: `MY_STATE` de ADIF es un código de subdivisión, no texto libre) |
 | `MY_RIG`, `MY_ANTENNA` | Radio y antena |
 | `APP_SWLNOTES_LANGUAGE`, `APP_SWLNOTES_S_AVG`, … | Campos propios para lo que ADIF no cubre |
 
@@ -651,7 +651,7 @@ Legend for the radios/antennas:
 * [AA]: Hilo largo
 * [AB]: Telescópica integrada
 
-49m
+60m
 ===
 5010 - 2113z - WRMI Legends, English [RA/AA] S9+10dB SINPO: 44344 Wavescan program
 5024.8 - 2118z - Radio Rebelde, Español [RB/AB] S7-9 SINPO: 34344 Noticiero / QSB lento
@@ -990,7 +990,7 @@ sus tests pasando en Docker.
 | **4. Widgets propios** ✅ | Display LED (clic, rueda, teclado, acarreo) y medidor S (actual, media, mínimo y pico) | Tests de acarreo y préstamo; uso con ratón y teclado |
 | **5. Configuración y CAT** ✅ | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-991A, frecuencia y modo se sincronizan en ambos sentidos |
 | **6. Adjuntos** ✅ | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
-| **7. Exportación y copia** | CSV, ADIF (`.adi` / `.adx`), Human Text, portapapeles y copia `.zip` | Los exportes de una sesión de prueba coinciden con los ejemplos de §6 |
+| **7. Exportación y copia** ✅ | CSV, ADIF (`.adi` / `.adx`), Human Text, portapapeles y copia `.zip` | Los exportes de una sesión de prueba coinciden con los ejemplos de §6 |
 | **8. Horarios EiBi** | Temporadas A/B, descarga en segundo plano con transición, lector y búsqueda, grupo EiBi en *Estación*, opciones en ⚙ → General | Con la B26, a 5025 kHz y a la hora correcta aparece Radio Rebelde; sin red se usa la lista guardada |
 | **9. Idiomas y acabado** | Traducción al español, aviso de reinicio, icono definitivo, README, revisión de usabilidad | `.deb` 1.0.0 instalable, en inglés y en español |
 
@@ -1158,6 +1158,32 @@ y con eso salieron limpias 10 de 10.
 - Se puede adjuntar cualquier archivo y pegar capturas o archivos copiados (Ctrl+V o clic derecho → Pegar).
 - 261 tests (26 nuevos de adjuntos), también en el build de Docker.
 
+**Fase 7 — resultado (2026-12-10):** `export/` (`data`, `csv_export`, `adif`, `human`, `bundle`,
+`backup`) y `ui/export_dialog.py`.
+- **⇪ Exportar** (Ctrl+Shift+E, o clic derecho en un año, mes, sesión o banda del árbol) abre el
+  diálogo del mockup: qué exportar (todo, año, mes, sesión o banda seleccionada, rango UTC, y solo
+  lo que coincide con el buscador), formato con sus opciones, recuento, destino y vista previa en
+  vivo (las primeras 400 líneas). Recuerda formato, opciones y carpeta.
+  - Sin nada seleccionado en el árbol, propone la última sesión; con una escucha, su sesión.
+  - El nombre propuesto sigue el ámbito: `swl-notes_2026-02-01_2102z.txt`, `swl-notes_2026-02.csv`,
+    `swl-notes_all.adx`; con *Incluir archivos adjuntos* pasa a `.zip` con el exporte y `multimedia/`.
+  - Escritura atómica (archivo temporal y renombrado); si falta algún adjunto en disco se avisa.
+- **CSV**: columnas en inglés, RFC 4180; separador `,` o `;`, BOM y nivel S en dB opcionales. Los
+  adjuntos van por nombre (`L000002_rec1.flac`) o, en el `.zip`, por su ruta dentro de él.
+- **ADIF 3.1.5**: `.adi` en ASCII puro (`Radio Martí` → `Radio Marti`) y `.adx` con los campos
+  `*_INTL` cuando hay acentos. `BAND` solo en bandas de radioaficionado; LSB/USB como `SSB` +
+  `SUBMODE`. Campos propios `APP_SWLNOTES_*`: estación original, idioma, modo, banda, sesión,
+  niveles S en dB, provincia, perfil y adjuntos.
+- **Human Text**: idéntico al ejemplo de §6.4 (verificado en un test); textos fijos en inglés o en
+  español, frecuencia nominal y adjuntos por línea opcionales.
+- **Copiar al portapapeles** copia el texto del exporte (sin adjuntos).
+- **Copia de seguridad** (⚙ → General → *Copia de seguridad en .zip…*): copia coherente de la base de
+  datos con la API de *backup* de SQLite (sirve con la app abierta) más `multimedia/` y el
+  diccionario, sin `.pending/` ni temporales. Recuerda la carpeta.
+- Nota: el ejemplo de §6.4 ponía 5010 kHz en *49m*, pero el plan de bandas de §5.2 la sitúa en
+  *60m* (4750–5060 kHz); los ejemplos de §6 quedan corregidos.
+- 276 tests (15 nuevos de exportación), también en el build de Docker.
+
 ---
 
 ## Anexo A — Registro de decisiones
@@ -1213,6 +1239,8 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 45 | EiBi solo **propone** en el desplegable de *Estación* (grupo propio, abierto al poner el cursor); el relleno automático sigue siendo del log o `UNID` | §4.7 |
 | 46 | Descarga en segundo plano como máximo una vez al día, con `ETag`; desactivable; los archivos se guardan tal cual en `eibi/` y se conservan las temporadas anteriores | §5.5, §8.1 |
 | 47 | Coincidencia EiBi a ±1 kHz (frecuencia nominal), con la hora actual en *Nueva escucha* y la de la escucha al verla o editarla | §4.7, §5.5 |
+| 48 | La provincia del perfil va en `APP_SWLNOTES_PROVINCE` (no en `MY_STATE`, que en ADIF es un código); el CSV nombra los adjuntos por su archivo, o por su ruta dentro del `.zip` | §6.2, §6.3 |
+| 49 | La copia de seguridad usa la API de *backup* de SQLite y omite `multimedia/.pending/` | §8.1 |
 
 ---
 

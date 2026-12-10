@@ -412,8 +412,8 @@ class GeneralTab(QWidget):
         folder_note = QLabel(self.tr("Another folder can be used with --data-dir or SWL_NOTES_DIR."))
         folder_note.setEnabled(False)
         self.backup = QPushButton(self.tr("Back up to .zip…"))
-        self.backup.setEnabled(False)
-        self.backup.setToolTip(self.tr("Backup arrives in a later version."))
+        self.backup.setToolTip(self.tr("The database (a consistent copy, even with the app open), the "
+                                       "attachments and the dictionary in one .zip."))
         form.addRow(self.tr("Appearance"), self.theme)
         form.addRow(self.tr("Station tolerance"), self.tolerance)
         form.addRow(self.tr("Maximum pause within a session"), self.gap)
@@ -471,6 +471,7 @@ class SettingsDialog(QDialog):
         self.antennas = ItemsTab("antenna", AntennaForm(), {"name": "", "notes": ""})
         self.audio = AudioTab()
         self.general = GeneralTab(data_dir, default_languages)
+        self.general.backup.clicked.connect(lambda: self.back_up(data_dir))
         listener_page = QWidget()
         lp = QVBoxLayout(listener_page)
         lp.addWidget(self.listener)
@@ -489,6 +490,13 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.tabs)
         layout.addWidget(buttons)
         self.load()
+
+    def back_up(self, data_dir: Path) -> None:
+        from datetime import UTC, datetime
+
+        from swl_notes.ui.export_dialog import run_backup
+
+        run_backup(self, self.store, data_dir, datetime.now(UTC))
 
     def load(self) -> None:
         op = self.store.get_operator()

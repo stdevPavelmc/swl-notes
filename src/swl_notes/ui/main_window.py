@@ -28,6 +28,8 @@ from swl_notes.audio.player import AudioPlayer
 from swl_notes.audio.recorder import AudioRecorder
 from swl_notes.db.store import Listening, Store
 from swl_notes.domain.attachments import AttachmentService
+from swl_notes.export.data import SESSION as EXPORT_SESSION
+from swl_notes.export.data import Scope
 from swl_notes.domain.bands import band_for
 from swl_notes.domain.deletion import DeletionPlan, DeletionService
 from swl_notes.domain.formats import format_khz, hhmm_z, utc_now
@@ -40,6 +42,7 @@ from swl_notes.ui.settings.dialog import SettingsDialog, SettingsResult, suggest
 from swl_notes.ui.settings.wizard import FirstRunWizard, needs_first_run
 from swl_notes.ui.listening_panel import EDITING, NEW, VIEWING, ListeningPanel
 from swl_notes.ui.session_tree import BAND, LISTENING, MONTH, SESSION, YEAR, NodeKey, SessionTree
+from swl_notes.ui.export_dialog import ExportDialog, ExportResult, scope_for_key
 from swl_notes.ui.spell import SpellChecker
 from swl_notes.ui.widgets.attachments import file_urls, has_attachable, mmss
 
@@ -114,8 +117,7 @@ class MainWindow(QMainWindow):
         self.new_session_action.setToolTip(self.tr("Start a new session now, even if the current one is still open (Ctrl+N)"))
         self.export_action = QAction(self.tr("⇪ Export…"), self)
         self.export_action.setShortcut(QKeySequence("Ctrl+Shift+E"))
-        self.export_action.setEnabled(False)
-        self.export_action.setToolTip(self.tr("Export arrives in a later version."))
+        self.export_action.setToolTip(self.tr("Export the log: CSV, ADIF or Human Text (Ctrl+Shift+E)"))
         for act in (self.settings_action, self.new_session_action, self.export_action):
             bar.addAction(act)
         self.addToolBar(bar)
@@ -143,6 +145,8 @@ class MainWindow(QMainWindow):
     def _connect(self) -> None:
         self.new_session_action.triggered.connect(self.force_new_session)
         self.settings_action.triggered.connect(self.open_settings)
+        self.export_action.triggered.connect(lambda: self.open_export())
+        self.tree.exportRequested.connect(self.open_export)
         self.panel.audioChanged.connect(self._remember_audio)
         self.panel.record_button.clicked.connect(self.record_toggle)
         self.panel.play_button.clicked.connect(self.play_toggle)
@@ -828,6 +832,33 @@ class MainWindow(QMainWindow):
             self.notify(self.tr("{n} files could not be moved to the trash.").format(n=len(result.not_trashed)))
         self._load_attachments(entry.attachment.listening_id)
         self.reload_tree()
+
+    # -- export (IDEA.md §6) ----------------------------------------------------------
+    def export_scope(self, key=None) -> Scope:
+        """The tree node's scope; a listening (or nothing) → its session, else the latest one."""
+        key = key if key is not None else self.tree.current_key()
+        if key is not None and key.kind == LISTENING:
+            lst = self.store.get_listening(key.listening_id)
+            return Scope(EXPORT_SESSION, session_id=lst.session_id) if lst else Scope()
+        if key is not None:
+            return scope_for_key(key)
+        sessions = self.store.sessions()
+        return Scope(EXPORT_SESSION, session_id=sessions[-1].id) if sessions else Scope()
+
+    def make_export_dialog(self, key=None) -> ExportDialog:
+        return ExportDialog(self.store, self.data_dir, self.language, self.export_scope(key),
+                            needle=self.tree.search.text(), clock=self.now, parent=self)
+
+    def open_export(self, key=None) -> ExportResult | None:
+        dialog = self.make_export_dialog(key)
+        if dialog.exec() != ExportDialog.DialogCode.Accepted or dialog.result is None:
+            return None
+        result = dialog.result
+        message = self.tr("Exported {n} listenings to {name}").format(n=result.listenings, name=result.path.name)
+        if result.missing:
+            message += " · " + self.tr("{n} attachment files were missing").format(n=len(result.missing))
+        self.notify(message)
+        return result
 
     # -- CAT ------------------------------------------------------------------------
     def update_cat(self) -> None:

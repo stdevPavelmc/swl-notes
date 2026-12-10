@@ -174,6 +174,291 @@ para añadir capturas y archivos</translation>
         </message>
     </context>
     <context>
+        <name>Backup</name>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="497" />
+            <source>Backup</source>
+            <translation>Copia de seguridad</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="499" />
+            <source>Back up to .zip</source>
+            <translation>Copia de seguridad en .zip</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="508" />
+            <source>The backup failed: {error}</source>
+            <translation>La copia de seguridad falló: {error}</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="512" />
+            <source>Backup written: {name}
+{n} files, {size} MB.</source>
+            <translation>Copia de seguridad guardada: {name}
+{n} archivos, {size} MB.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ExportDialog</name>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="75" />
+            <source>Export — SWL Notes</source>
+            <translation>Exportar — SWL Notes</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="97" />
+            <source>The whole log</source>
+            <translation>Todo el log</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="98" />
+            <source>Year</source>
+            <translation>Año</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="99" />
+            <source>Month</source>
+            <translation>Mes</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="100" />
+            <source>Selected session:</source>
+            <translation>Sesión seleccionada:</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="101" />
+            <source>UTC range</source>
+            <translation>Rango UTC</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="125" />
+            <source>Only what matches the tree search</source>
+            <translation>Solo lo que coincide con el buscador del árbol</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="127" />
+            <source>Only what matches the tree search: “{text}”</source>
+            <translation>Solo lo que coincide con el buscador del árbol: «{text}»</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="130" />
+            <source>The search box of the tree is empty.</source>
+            <translation>El buscador del árbol está vacío.</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="173" />
+            <source>Comma ( , )</source>
+            <translation>Coma ( , )</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="174" />
+            <source>Semicolon ( ; ) — Excel / LibreOffice in Spanish</source>
+            <translation>Punto y coma ( ; ) — Excel / LibreOffice en español</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="175" />
+            <source>UTF-8 BOM (helps Excel detect the accents)</source>
+            <translation>BOM UTF-8 (ayuda a Excel a reconocer los acentos)</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="176" />
+            <source>S-meter in dB relative to S9 (instead of S7 / S9+10dB)</source>
+            <translation>Medidor S en dB respecto a S9 (en vez de S7 / S9+10dB)</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="177" />
+            <source>Separator</source>
+            <translation>Separador</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="183" />
+            <source>.adi — ASCII, the most compatible (accents are lost)</source>
+            <translation>.adi — ASCII, el más compatible (pierde los acentos)</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="184" />
+            <source>.adx — XML, UTF-8 (keeps the accents)</source>
+            <translation>.adx — XML, UTF-8 (conserva los acentos)</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="195" />
+            <source>Nominal frequency (round to kHz and add the exact one)</source>
+            <translation>Frecuencia nominal (redondear kHz y añadir la exacta)</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="196" />
+            <source>Attachments on each line</source>
+            <translation>Incluir adjuntos en cada línea</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="197" />
+            <source>Language of the text</source>
+            <translation>Idioma del texto</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="202" />
+            <source>Include attachment files (makes a .zip)</source>
+            <translation>Incluir archivos adjuntos (genera .zip)</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="211" />
+            <source>Choose the file</source>
+            <translation>Elegir el archivo</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="218" />
+            <source>What to export</source>
+            <translation>Qué exportar</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="221" />
+            <source>Format</source>
+            <translation>Formato</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="230" />
+            <source>Destination</source>
+            <translation>Destino</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="239" />
+            <source>Preview</source>
+            <translation>Vista previa</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="241" />
+            <source>updates when the options change</source>
+            <translation>se actualiza al cambiar opciones</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="259" />
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="461" />
+            <source>⧉ Copy to clipboard</source>
+            <translation>⧉ Copiar al portapapeles</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="261" />
+            <source>Cancel</source>
+            <translation>Cancelar</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="263" />
+            <source>⇪ Export</source>
+            <translation>⇪ Exportar</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="396" />
+            <source>CSV options</source>
+            <translation>Opciones de CSV</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="396" />
+            <source>ADIF options</source>
+            <translation>Opciones de ADIF</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="397" />
+            <source>Human Text options</source>
+            <translation>Opciones de Human Text</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="426" />
+            <source>&lt;b&gt;{n} listening&lt;/b&gt;</source>
+            <translation>&lt;b&gt;{n} escucha&lt;/b&gt;</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="426" />
+            <source>&lt;b&gt;{n} listenings&lt;/b&gt;</source>
+            <translation>&lt;b&gt;{n} escuchas&lt;/b&gt;</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="427" />
+            <source>{n} session</source>
+            <translation>{n} sesión</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="427" />
+            <source>{n} sessions</source>
+            <translation>{n} sesiones</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="428" />
+            <source>{n} band</source>
+            <translation>{n} banda</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="428" />
+            <source>{n} bands</source>
+            <translation>{n} bandas</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="429" />
+            <source>{n} radio</source>
+            <translation>{n} radio</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="429" />
+            <source>{n} radios</source>
+            <translation>{n} radios</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="430" />
+            <source>{n} antenna</source>
+            <translation>{n} antena</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="430" />
+            <source>{n} antennas</source>
+            <translation>{n} antenas</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="431" />
+            <source>{n} attachment file</source>
+            <translation>{n} archivo adjunto</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="431" />
+            <source>{n} attachment files</source>
+            <translation>{n} archivos adjuntos</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="442" />
+            <source>Nothing to export with these options.</source>
+            <translation>No hay nada que exportar con estas opciones.</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="449" />
+            <source>Export to</source>
+            <translation>Exportar a</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="450" />
+            <source>Export (*{ext})</source>
+            <translation>Exportación (*{ext})</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="460" />
+            <source>✓ Copied</source>
+            <translation>✓ Copiado</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="471" />
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="485" />
+            <source>Export</source>
+            <translation>Exportar</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="471" />
+            <source>{name} already exists. Replace it?</source>
+            <translation>{name} ya existe. ¿Reemplazarlo?</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/export_dialog.py" line="485" />
+            <source>Could not write {name}: {error}</source>
+            <translation>No se pudo escribir {name}: {error}</translation>
+        </message>
+    </context>
+    <context>
         <name>FirstRunWizard</name>
         <message>
             <location filename="../src/swl_notes/ui/settings/wizard.py" line="65" />
@@ -291,9 +576,9 @@ doble clic para escribir la frecuencia.</translation>
             <translation>Copia de seguridad en .zip…</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/settings/dialog.py" line="416" />
-            <source>Backup arrives in a later version.</source>
-            <translation>La copia de seguridad llega en una versión próxima.</translation>
+            <location filename="../src/swl_notes/ui/settings/dialog.py" line="415" />
+            <source>The database (a consistent copy, even with the app open), the attachments and the dictionary in one .zip.</source>
+            <translation>La base de datos (una copia coherente, aunque la app esté abierta), los adjuntos y el diccionario en un .zip.</translation>
         </message>
         <message>
             <location filename="../src/swl_notes/ui/settings/dialog.py" line="417" />
@@ -633,492 +918,502 @@ Se reintenta solo; haz clic para reintentar ahora.</translation>
     <context>
         <name>MainWindow</name>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="68" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="71" />
             <source>SWL Notes</source>
             <translation>SWL Notes</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="104" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="107" />
             <source>Main</source>
             <translation>Principal</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="108" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="111" />
             <source>⚙ Settings</source>
             <translation>⚙ Configuración</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="110" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="113" />
             <source>Listener, listening profiles, radios, antennas, audio and general options (Ctrl+,)</source>
             <translation>Radioescucha, perfiles de escucha, radios, antenas, audio y opciones generales (Ctrl+,)</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="112" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="115" />
             <source>＋ New session</source>
             <translation>＋ Nueva sesión</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="114" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="117" />
             <source>Start a new session now, even if the current one is still open (Ctrl+N)</source>
             <translation>Empezar una sesión nueva ahora, aunque la actual siga abierta (Ctrl+N)</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="115" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="118" />
             <source>⇪ Export…</source>
             <translation>⇪ Exportar…</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="118" />
-            <source>Export arrives in a later version.</source>
-            <translation>La exportación llega en una versión próxima.</translation>
-        </message>
-        <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="164" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="168" />
             <source>Recording error: {error}</source>
             <translation>Error de grabación: {error}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="167" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="171" />
             <source>Playback error: {error}</source>
             <translation>Error de reproducción: {error}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="210" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="214" />
             <source>(not set)</source>
             <translation>(sin indicar)</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="244" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="248" />
             <source>no active session · saving starts a new one</source>
             <translation>sin sesión activa · al guardar empieza una nueva</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="248" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="252" />
             <source>{session} · last listening {minutes} min ago</source>
             <translation>{session} · última escucha hace {minutes} min</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="249" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="253" />
             <source>{session} · started {minutes} min ago</source>
             <translation>{session} · empezó hace {minutes} min</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="256" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="260" />
             <source>NEW LISTENING</source>
             <translation>NUEVA ESCUCHA</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="260" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="264" />
             <source>VIEWING</source>
             <translation>VIENDO</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="260" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="264" />
             <source>EDITING</source>
             <translation>EDITANDO</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="261" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="265" />
             <source>listening of {when} · {khz} kHz</source>
             <translation>escucha del {when} · {khz} kHz</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="273" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="277" />
             <source>Unsaved changes</source>
             <translation>Cambios sin guardar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="274" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="278" />
             <source>The current listening has unsaved changes.</source>
             <translation>La escucha actual tiene cambios sin guardar.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="357" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="361" />
             <source>Discard this listening?</source>
             <translation>¿Descartar esta escucha?</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="349" />
-            <location filename="../src/swl_notes/ui/main_window.py" line="360" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="353" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="364" />
             <source>Discard</source>
             <translation>Descartar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="378" />
-            <location filename="../src/swl_notes/ui/main_window.py" line="463" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="120" />
+            <source>Export the log: CSV, ADIF or Human Text (Ctrl+Shift+E)</source>
+            <translation>Exportar el log: CSV, ADIF o Human Text (Ctrl+Shift+E)</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/main_window.py" line="382" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="467" />
             <source>New {session}</source>
             <translation>Nueva {session}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="390" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="394" />
             <source>1 previous within ±{tol} kHz · latest {date}</source>
             <translation>1 anterior a ±{tol} kHz · del {date}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="391" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="395" />
             <source>{n} previous within ±{tol} kHz · latest {date}</source>
             <translation>{n} anteriores a ±{tol} kHz · la más reciente: {date}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="395" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="399" />
             <source>none within ±{tol} kHz</source>
             <translation>ninguna a ±{tol} kHz</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="413" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="417" />
             <source>Reuse the previous comment?</source>
             <translation>¿Reutilizar el comentario anterior?</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="414" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="418" />
             <source>Reuse</source>
             <translation>Reutilizar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="415" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="419" />
             <source>Edit</source>
             <translation>Editar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="424" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="428" />
             <source>Enter a frequency first.</source>
             <translation>Primero escribe una frecuencia.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="430" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="434" />
             <source>SINPO needs S, I, N and P (1–5), or none.</source>
             <translation>El SINPO necesita S, I, N y P (1–5), o ninguno.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="445" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="449" />
             <source>Updated · {khz} kHz · {band}</source>
             <translation>Actualizado · {khz} kHz · {band}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="460" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="464" />
             <source>Saved · {khz} kHz · {band}</source>
             <translation>Guardado · {khz} kHz · {band}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="485" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="489" />
             <source>{n} session</source>
             <translation>{n} sesión</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="485" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="489" />
             <source>{n} sessions</source>
             <translation>{n} sesiones</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="486" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="490" />
             <source>{n} listening</source>
             <translation>{n} escucha</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="486" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="490" />
             <source>{n} listenings</source>
             <translation>{n} escuchas</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="487" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="491" />
             <source>{n} recording</source>
             <translation>{n} grabación</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="487" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="491" />
             <source>{n} recordings</source>
             <translation>{n} grabaciones</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="488" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="492" />
             <source>{n} image</source>
             <translation>{n} imagen</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="488" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="492" />
             <source>{n} images</source>
             <translation>{n} imágenes</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="489" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="493" />
             <source>{n} file</source>
             <translation>{n} archivo</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="489" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="493" />
             <source>{n} files</source>
             <translation>{n} archivos</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="495" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="499" />
             <source>This will delete {what}.</source>
             <translation>Se eliminarán {what}.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="497" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="501" />
             <source>Attached files go to the system trash.</source>
             <translation>Los archivos adjuntos van a la papelera del sistema.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="500" />
-            <location filename="../src/swl_notes/ui/main_window.py" line="502" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="504" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="506" />
             <source>Delete</source>
             <translation>Eliminar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="518" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="522" />
             <source>Deleted {what}.</source>
             <translation>Eliminado: {what}.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="520" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="524" />
             <source>Trash</source>
             <translation>Papelera</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="521" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="525" />
             <source>These files could not be moved to the trash and were left in the data folder:
 {files}</source>
             <translation>Estos archivos no se pudieron mover a la papelera y se quedaron en la carpeta de datos:
 {files}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="575" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="579" />
             <source>Recovered {n} unsaved attachments from the last session: save or discard them.</source>
             <translation>Se recuperaron {n} adjuntos sin guardar de la última sesión: guárdalos o descártalos.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="584" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="588" />
             <source>Attachments</source>
             <translation>Adjuntos</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="585" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="589" />
             <source>The attachments could not be moved into the data folder: {error}
 They stay in multimedia/.pending and will be offered again.</source>
             <translation>No se pudieron mover los adjuntos a la carpeta de datos: {error}
 Quedan en multimedia/.pending y se ofrecerán de nuevo.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="595" />
-            <location filename="../src/swl_notes/ui/main_window.py" line="828" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="599" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="832" />
             <source>{n} files could not be moved to the trash.</source>
             <translation>{n} archivos no se pudieron mover a la papelera.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="601" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="605" />
             <source>Its new attachment goes to the trash.</source>
             <translation>Su adjunto nuevo va a la papelera.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="602" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="606" />
             <source>Its {n} new attachments go to the trash.</source>
             <translation>Sus {n} adjuntos nuevos van a la papelera.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="608" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="612" />
             <source>A recording is in progress. Stop it?</source>
             <translation>Hay una grabación en curso. ¿Detenerla?</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="608" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="612" />
             <source>Stop recording</source>
             <translation>Detener grabación</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="626" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="630" />
             <source>Cannot record: {error}</source>
             <translation>No se puede grabar: {error}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="642" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="646" />
             <source>Could not normalize the recording: {error}</source>
             <translation>No se pudo normalizar la grabación: {error}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="645" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="649" />
             <source>normalized {gain} dB</source>
             <translation>normalizada {gain} dB</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="650" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="654" />
             <source>Recording stopped at the maximum length ({max}).</source>
             <translation>Grabación detenida al llegar a la duración máxima ({max}).</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="653" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="657" />
             <source>Recording added · {length}</source>
             <translation>Grabación añadida · {length}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="676" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="680" />
             <source>No recordings yet</source>
             <translation>Aún no hay grabaciones</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="679" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="683" />
             <source>Stop playback</source>
             <translation>Detener reproducción</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="680" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="684" />
             <source>Stop recording  (Ctrl+R)</source>
             <translation>Detener grabación  (Ctrl+R)</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="681" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="685" />
             <source>New recording  (Ctrl+R)</source>
             <translation>Nueva grabación  (Ctrl+R)</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="693" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="697" />
             <source>No recording to play.</source>
             <translation>No hay grabación para reproducir.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="699" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="703" />
             <source>Stop the recording first.</source>
             <translation>Detén primero la grabación.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="709" />
-            <location filename="../src/swl_notes/ui/main_window.py" line="717" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="713" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="721" />
             <source>Stop</source>
             <translation>Detener</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="712" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="716" />
             <source>Record</source>
             <translation>Grabar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="723" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="727" />
             <source>no recording</source>
             <translation>sin grabación</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="724" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="728" />
             <source>Play</source>
             <translation>Reproducir</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="727" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="731" />
             <source>Add images</source>
             <translation>Añadir imágenes</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="730" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="734" />
             <source>Add files</source>
             <translation>Añadir archivos</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="733" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="737" />
             <source>Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.tif *.tiff)</source>
             <translation>Imágenes (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.tif *.tiff)</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="734" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="738" />
             <source>All files (*)</source>
             <translation>Todos los archivos (*)</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="752" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="756" />
             <source>{n} attachments added</source>
             <translation>{n} adjuntos añadidos</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="756" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="760" />
             <source>Attachment added · {name}</source>
             <translation>Adjunto añadido · {name}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="754" />
-            <location filename="../src/swl_notes/ui/main_window.py" line="779" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="758" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="783" />
             <source>Image added</source>
             <translation>Imagen añadida</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="775" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="779" />
             <source>Pasted image {time}</source>
             <translation>Imagen pegada {time}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="786" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="790" />
             <source>The clipboard has no image or file to attach.</source>
             <translation>El portapapeles no tiene ninguna imagen ni archivo para adjuntar.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="799" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="803" />
             <source>Rename attachment</source>
             <translation>Renombrar adjunto</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="799" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="803" />
             <source>Name shown in the list:</source>
             <translation>Nombre que se muestra en la lista:</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="817" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="821" />
             <source>Remove this unsaved attachment? The file goes to the trash.</source>
             <translation>¿Quitar este adjunto sin guardar? El archivo va a la papelera.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="817" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="821" />
             <source>Remove</source>
             <translation>Quitar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="853" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="857" />
+            <source>Exported {n} listenings to {name}</source>
+            <translation>Exportadas {n} escuchas a {name}</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/main_window.py" line="859" />
+            <source>{n} attachment files were missing</source>
+            <translation>faltaban {n} archivos adjuntos</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/main_window.py" line="884" />
             <source>CAT: connecting to {radio}…</source>
             <translation>CAT: conectando con {radio}…</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="854" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="885" />
             <source>CAT: {radio}</source>
             <translation>CAT: {radio}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="855" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="886" />
             <source>CAT: error with {radio}</source>
             <translation>CAT: error con {radio}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="859" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="890" />
             <source>CAT error with {radio}: {detail}</source>
             <translation>Error CAT con {radio}: {detail}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="867" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="898" />
             <source>{radio} does not report its signal level by CAT.</source>
             <translation>{radio} no informa de su nivel de señal por CAT.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="941" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="972" />
             <source>ITU region changed · band recalculated in {n} listening</source>
             <translation>Región UIT cambiada · banda recalculada en {n} escucha</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="942" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="973" />
             <source>ITU region changed · band recalculated in {n} listenings</source>
             <translation>Región UIT cambiada · banda recalculada en {n} escuchas</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="948" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="979" />
             <source>Interface language</source>
             <translation>Idioma de la interfaz</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="949" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="980" />
             <source>The new language is used when SWL Notes restarts.</source>
             <translation>El nuevo idioma se usa al reiniciar SWL Notes.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="950" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="981" />
             <source>Restart now</source>
             <translation>Reiniciar ahora</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/main_window.py" line="951" />
+            <location filename="../src/swl_notes/ui/main_window.py" line="982" />
             <source>Later</source>
             <translation>Más tarde</translation>
         </message>
@@ -1484,12 +1779,7 @@ Quedan en multimedia/.pending y se ofrecerán de nuevo.</translation>
             <translation>Exportar…</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/session_tree.py" line="324" />
-            <source>Export arrives in a later version.</source>
-            <translation>La exportación llega en una versión próxima.</translation>
-        </message>
-        <message>
-            <location filename="../src/swl_notes/ui/session_tree.py" line="327" />
+            <location filename="../src/swl_notes/ui/session_tree.py" line="325" />
             <source>Delete…</source>
             <translation>Eliminar…</translation>
         </message>
@@ -1502,32 +1792,32 @@ Quedan en multimedia/.pending y se ofrecerán de nuevo.</translation>
             <translation>Configuración — SWL Notes</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/settings/dialog.py" line="479" />
+            <location filename="../src/swl_notes/ui/settings/dialog.py" line="480" />
             <source>Listener</source>
             <translation>Radioescucha</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/settings/dialog.py" line="480" />
+            <location filename="../src/swl_notes/ui/settings/dialog.py" line="481" />
             <source>Listening profiles</source>
             <translation>Perfiles de escucha</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/settings/dialog.py" line="481" />
+            <location filename="../src/swl_notes/ui/settings/dialog.py" line="482" />
             <source>Radios</source>
             <translation>Radios</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/settings/dialog.py" line="482" />
+            <location filename="../src/swl_notes/ui/settings/dialog.py" line="483" />
             <source>Antennas</source>
             <translation>Antenas</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/settings/dialog.py" line="483" />
+            <location filename="../src/swl_notes/ui/settings/dialog.py" line="484" />
             <source>Audio</source>
             <translation>Audio</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/settings/dialog.py" line="484" />
+            <location filename="../src/swl_notes/ui/settings/dialog.py" line="485" />
             <source>General</source>
             <translation>General</translation>
         </message>
