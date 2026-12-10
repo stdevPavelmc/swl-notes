@@ -1,0 +1,87 @@
+/* SWL Notes — mockup styles (approximates Qt 6 Fusion light theme) */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Ubuntu", "Noto Sans", "DejaVu Sans", sans-serif;
+  font-size: 13px; color: #1f2328; background: #6b7280;
+  padding: 18px;
+}
+.window {
+  background: #eff0f1; border-radius: 9px; overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0,0,0,.45); border: 1px solid #3a3f45;
+  display: flex; flex-direction: column;
+}
+.titlebar {
+  height: 34px; background: #2b2f33; color: #e6e6e6; display: flex; align-items: center;
+  justify-content: center; position: relative; font-weight: 600; font-size: 13px;
+}
+.titlebar .dots { position: absolute; right: 12px; display: flex; gap: 8px; }
+.titlebar .dots span { width: 13px; height: 13px; border-radius: 50%; background: #555b61; }
+.titlebar .dots span:last-child { background: #e95420; }
+
+.toolbar {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: #f7f7f8; border-bottom: 1px solid #c9ccd1;
+}
+.tbtn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+  border: 1px solid #b9bdc3; border-radius: 4px; background: linear-gradient(#ffffff,#eceef0);
+  font-size: 13px; color: #1f2328; white-space: nowrap;
+}
+.tbtn.icon { padding: 5px 8px; font-size: 15px; }
+.tbtn.primary { background: linear-gradient(#3d8fe0,#2a74c4); color: #fff; border-color: #2165ad; font-weight: 600; }
+.tbtn.danger { color: #b42318; }
+.tbtn.disabled { color: #9aa0a6; background: #f1f2f3; }
+.tbtn kbd { font-family: inherit; font-size: 11px; opacity: .8; border: 1px solid rgba(255,255,255,.5); border-radius: 3px; padding: 0 4px; }
+.sep { width: 1px; height: 22px; background: #c9ccd1; margin: 0 4px; }
+
+.combo {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+  border: 1px solid #b9bdc3; border-radius: 4px; background: #fff; padding: 4px 8px;
+  min-width: 120px; font-size: 13px; white-space: nowrap;
+}
+.combo::after { content: "▾"; color: #5f6368; font-size: 11px; }
+.combo.noarrow::after { content: ""; }
+.field { display: inline-flex; align-items: center; gap: 6px; }
+.field label, .lbl { color: #4b5058; font-size: 12px; }
+.input {
+  border: 1px solid #b9bdc3; border-radius: 4px; background: #fff; padding: 4px 8px; font-size: 13px;
+}
+.input.focus { border-color: #3d8fe0; box-shadow: 0 0 0 2px rgba(61,143,224,.25); }
+
+.statusbar {
+  display: flex; align-items: center; gap: 18px; padding: 5px 12px;
+  background: #e3e5e8; border-top: 1px solid #c9ccd1; font-size: 12px; color: #3c4043;
+}
+.statusbar .grow { flex: 1; }
+.ok { color: #1a7f37; font-weight: 600; }
+.led-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#22c55e; box-shadow:0 0 5px #22c55e; margin-right:5px; vertical-align: -1px; }
+
+/* tree */
+.tree { font-size: 13px; line-height: 23px; }
+.tree .row { white-space: nowrap; padding: 0 6px; border-radius: 3px; position: relative; }
+.tree .row .tw { display: inline-block; width: 14px; color: #5f6368; font-size: 10px; }
+.tree .row.sel { background: #cfe3f8; outline: 1px solid #8fbbe8; }
+.tree .row.active-session { font-weight: 700; }
+.tree .row .att { color: #6b7280; font-size: 11px; margin-left: 6px; }
+.tree .row .badge { font-size: 10px; background: #22c55e; color: #fff; border-radius: 8px; padding: 0 6px; margin-left: 6px; font-weight: 600; }
+
+/* 7-segment */
+.led-panel {
+  background: radial-gradient(ellipse at center, #0b0f0b 0%, #000 100%);
+  border: 3px solid #2b2f33; border-radius: 6px; padding: 10px 16px;
+  box-shadow: inset 0 0 18px rgba(0,0,0,.9), 0 1px 0 #fff;
+  display: flex; align-items: center; gap: 14px;
+}
+.led-digits { display: flex; align-items: flex-end; }
+.led-digits svg { display: block; }
+.led-unit { color: #39d353; font-family: "DejaVu Sans Mono", monospace; font-size: 15px; opacity: .85; align-self: flex-end; margin-bottom: 6px; }
+.led-side { display: flex; flex-direction: column; gap: 6px; align-self: stretch; justify-content: center; }
+.chip { display: inline-block; border: 1px solid #1f6b2a; color: #4ade80; background: #062b0d; font-family: "DejaVu Sans Mono", monospace; font-size: 13px; padding: 2px 8px; border-radius: 3px; text-align: center; }
+
+.note {
+  position: absolute; background: #fff7c2; border: 1px solid #e0c200; color: #4a3d00;
+  font-size: 11.5px; padding: 4px 7px; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.2);
+  max-width: 230px; line-height: 1.35; z-index: 20;
+}
+.note b { color: #2d2500; }

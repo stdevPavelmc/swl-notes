@@ -1,0 +1,39 @@
+Source: swl-notes
+Section: hamradio
+Priority: optional
+Maintainer: Pavel Milanes <pavelmc@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-python,
+ pybuild-plugin-pyproject,
+ python3-all,
+ python3-setuptools,
+ qt6-l10n-tools,
+ python3-pytest <!nocheck>,
+ python3-pyside6.qtwidgets <!nocheck>,
+ python3-pyside6.qtmultimedia <!nocheck>,
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+
+Package: swl-notes
+Architecture: all
+Depends:
+ ${misc:Depends},
+ ${python3:Depends},
+ python3-pyside6.qtwidgets,
+ python3-pyside6.qtmultimedia,
+ python3-soundfile,
+ python3-numpy,
+ python3-enchant,
+ hunspell-es,
+ hunspell-en-us,
+ libhamlib-utils,
+ qt6-translations-l10n,
+Description: shortwave listening (SWL) logbook
+ SWL Notes is a desktop logbook for radio listeners. It records what was
+ heard, when (always in UTC) and how: station, mode, language, S-meter
+ level and SINPO, with comments, FLAC recordings and images.
+ .
+ Radios with CAT control are supported through hamlib (rigctld), so the
+ frequency, mode and signal level can be read from and sent to the radio.
+ The log can be exported to CSV, ADIF and a human-readable text format.

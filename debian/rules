@@ -1,0 +1,27 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+export PYBUILD_NAME = swl-notes
+export PYBUILD_DESTDIR = debian/swl-notes
+export QT_QPA_PLATFORM = offscreen
+
+LRELEASE ?= /usr/lib/qt6/bin/lrelease
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild
+
+# Compile translations (.ts -> .qm) into the Python package before it is built.
+execute_before_dh_auto_build:
+	mkdir -p src/swl_notes/i18n
+	set -e; for ts in translations/*.ts; do \
+		$(LRELEASE) -silent "$$ts" -qm "src/swl_notes/i18n/$$(basename "$${ts%.ts}").qm"; \
+	done
+
+# Run the test suite from the source tree (with the freshly compiled translations).
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	PYTHONPATH=src python3 -m pytest -q -p no:cacheprovider tests
+endif
+
+execute_after_dh_auto_clean:
+	rm -rf src/swl_notes/i18n/*.qm build src/*.egg-info

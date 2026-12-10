@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swl-notes"
+dynamic = ["version"]
+description = "Shortwave listening (SWL) logbook with CAT control, recordings and exports"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+# Runtime dependencies (PySide6, soundfile, numpy, pyenchant, hamlib…) come from the
+# distribution packages; they are declared in debian/control.
+dependencies = []
+
+[project.scripts]
+swl-notes = "swl_notes.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "swl_notes.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+swl_notes = ["i18n/*.qm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

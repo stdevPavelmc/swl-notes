@@ -1,0 +1,6 @@
+dist/
+build/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+src/swl_notes/i18n/*.qm

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>SWL Notes — Configuración › Radios (mockup)</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { width: 1120px; }
+  .window { height: 760px; }
+  .tabs { display: flex; gap: 2px; padding: 10px 12px 0; background: #eff0f1; border-bottom: 1px solid #b9bdc3; }
+  .tab { padding: 7px 16px; border: 1px solid #b9bdc3; border-bottom: none; border-radius: 5px 5px 0 0; background: #e3e5e8; color: #3c4043; }
+  .tab.on { background: #fff; color: #1f2328; font-weight: 600; position: relative; top: 1px; }
+  .body { flex: 1; display: flex; background: #fff; min-height: 0; }
+  .list { width: 250px; border-right: 1px solid #d8dbdf; display: flex; flex-direction: column; }
+  .list .items { flex: 1; padding: 6px; }
+  .list .it { padding: 8px 10px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+  .list .it.sel { background: #cfe3f8; outline: 1px solid #8fbbe8; }
+  .list .it small { color: #6b7280; font-size: 11px; }
+  .list .it.arch { color: #9aa0a6; font-style: italic; }
+  .list .btns { display: flex; gap: 6px; padding: 8px; border-top: 1px solid #e1e3e6; }
+  .form { flex: 1; padding: 16px 22px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  .grid { display: grid; grid-template-columns: 150px 1fr; gap: 9px 12px; align-items: center; }
+  .grid .lbl { text-align: right; }
+  .group { border: 1px solid #d0d4d9; border-radius: 6px; padding: 14px 14px 12px; position: relative; }
+  .group > .gt { position: absolute; top: -9px; left: 10px; background: #fff; padding: 0 6px; font-weight: 600; font-size: 12.5px; }
+  .radio { display: inline-flex; align-items: center; gap: 7px; }
+  .radio i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #8a9098; background: #fff; display: inline-block; position: relative; }
+  .radio.on i::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #2a74c4; }
+  .check i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #2165ad; background: #2a74c4; color: #fff; font-size: 11px; font-style: normal; display: inline-flex; align-items: center; justify-content: center; }
+  .check { display: inline-flex; gap: 7px; align-items: center; font-weight: 600; }
+  .sub { color: #6b7280; font-size: 11.5px; margin-left: 21px; }
+  .opt { padding: 8px 10px; border-radius: 5px; }
+  .opt.on { background: #f3f8fe; border: 1px solid #c7dcf3; }
+  .opt.off { border: 1px solid transparent; }
+  .row2 { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  table.adv { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  table.adv td { padding: 4px 6px; border-bottom: 1px solid #eef0f2; }
+  table.adv td:nth-child(2) { width: 120px; }
+  table.adv .muted { color: #6b7280; font-size: 11.5px; }
+  .spin { display: inline-flex; border: 1px solid #b9bdc3; border-radius: 4px; overflow: hidden; background: #fff; }
+  .spin span { padding: 2px 8px; font-family: "DejaVu Sans Mono", monospace; font-size: 12px; }
+  .spin b { border-left: 1px solid #d0d4d9; padding: 2px 5px; font-size: 9px; color: #5f6368; background: #f4f5f6; font-weight: 400; }
+  .test { display: flex; align-items: center; gap: 12px; }
+  .result { flex: 1; border: 1px solid #a6d8b5; background: #f0fbf3; border-radius: 5px; padding: 7px 10px; font-size: 12.5px; color: #14532d; }
+  .result b { color: #0b3d1d; }
+  .footer { display: flex; justify-content: flex-end; gap: 10px; padding: 10px 14px; background: #eff0f1; border-top: 1px solid #c9ccd1; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">Configuración — SWL Notes<div class="dots"><span></span><span></span><span></span></div></div>
+  <div class="tabs">
+    <span class="tab">Radioescucha</span>
+    <span class="tab">Perfiles de escucha</span>
+    <span class="tab on">Radios</span>
+    <span class="tab">Antenas</span>
+    <span class="tab">Audio</span>
+    <span class="tab">General</span>
+  </div>
+  <div class="body">
+    <div class="list">
+      <div class="items">
+        <div class="it sel"><span>Yaesu FT-100D</span><small>CAT</small></div>
+        <div class="it"><span>TECSUN PL-880</span><small>manual</small></div>
+        <div class="it arch"><span>Grundig S350</span><small>archivado</small></div>
+      </div>
+      <div class="btns"><span class="tbtn">＋ Añadir</span><span class="tbtn">Duplicar</span><span class="tbtn">Archivar</span></div>
+    </div>
+
+    <div class="form">
+      <div class="grid">
+        <span class="lbl">Nombre</span><span class="input" style="width:320px">Yaesu FT-100D</span>
+        <span class="lbl"></span><span class="check"><i>✓</i>Este radio soporta control CAT (hamlib)</span>
+      </div>
+
+      <div class="group">
+        <span class="gt">Conexión CAT</span>
+        <div class="opt on">
+          <span class="radio on"><i></i><b>Lanzar rigctld (gestionado por SWL Notes)</b></span>
+          <div class="sub">La app arranca rigctld al seleccionar este radio y lo detiene al salir o al cambiar de radio.</div>
+          <div class="grid" style="margin-top:10px">
+            <span class="lbl">Modelo hamlib</span><span class="combo" style="width:320px">🔍 Yaesu FT-100</span>
+            <span class="lbl">Puerto serie</span><span class="row2"><span class="combo" style="width:180px">/dev/ttyUSB0</span>
+              <span class="lbl" style="margin-left:14px">Baudios</span><span class="combo" style="min-width:80px">4800</span></span>
+            <span class="lbl">Formato</span><span class="row2"><span class="lbl">Bits</span><span class="combo" style="min-width:50px">8</span>
+              <span class="lbl" style="margin-left:10px">Paridad</span><span class="combo" style="min-width:90px">Ninguna</span>
+              <span class="lbl" style="margin-left:10px">Stop</span><span class="combo" style="min-width:50px">2</span></span>
+            <span class="lbl">Handshake</span><span class="row2"><span class="combo" style="min-width:110px">Ninguno</span>
+              <span class="lbl" style="margin-left:14px">Dirección CI-V</span><span class="input" style="width:80px;color:#9aa0a6">—</span></span>
+          </div>
+        </div>
+        <div class="opt off" style="margin-top:6px">
+          <span class="radio"><i></i>Conectar a un rigctld existente (modo cliente)</span>
+          <div class="sub">Para un radio en otra máquina o compartido con WSJT-X / fldigi. La app nunca lo lanza ni lo detiene.</div>
+          <div class="grid" style="margin-top:8px; opacity:.45">
+            <span class="lbl">Host : puerto</span><span class="row2"><span class="input" style="width:180px">127.0.0.1</span> : <span class="input" style="width:70px">4532</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="group">
+        <span class="gt">▾ Avanzado — tiempos CAT</span>
+        <table class="adv">
+          <tr><td>Sondeo de frecuencia</td><td><span class="spin"><span>500 ms</span><b>▲▼</b></span></td><td class="muted">Radios lentos como el FT-100D: 500–1000 ms</td></tr>
+          <tr><td>Sondeo de nivel S</td><td><span class="spin"><span>500 ms</span><b>▲▼</b></span></td><td class="muted">0 = desactivado (si el radio no reporta nivel)</td></tr>
+          <tr><td>Debounce al enviar</td><td><span class="spin"><span>150 ms</span><b>▲▼</b></span></td><td class="muted">Espera tras el último giro de la rueda</td></tr>
+          <tr><td>Timeout · Reintentos</td><td><span class="spin"><span>1000 ms</span><b>▲▼</b></span></td><td class="muted"><span class="spin"><span>2</span><b>▲▼</b></span> &nbsp;hamlib <code>timeout</code> / <code>retry</code></td></tr>
+          <tr><td>Retardo entre bytes · tras comando</td><td><span class="spin"><span>0 ms</span><b>▲▼</b></span></td><td class="muted"><span class="spin"><span>0 ms</span><b>▲▼</b></span> &nbsp;hamlib <code>write_delay</code> / <code>post_write_delay</code></td></tr>
+        </table>
+      </div>
+
+      <div class="test">
+        <span class="tbtn">⟳ Probar conexión</span>
+        <div class="result">✓ <b>5 024.800 kHz · AM · S7</b> — respuesta media <b>210 ms</b> → sondeo sugerido <b>500 ms</b> &nbsp;[Aplicar]</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span class="tbtn">Cancelar</span><span class="tbtn primary">Guardar</span></div>
+</div>
+</body>
+</html>

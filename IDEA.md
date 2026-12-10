@@ -1,0 +1,918 @@
+# SWL Notes — Especificación de diseño
+
+| | |
+|---|---|
+| **Estado** | Diseño cerrado y mockup aprobado. **Fase 0 terminada** (versión 0.1.0: esqueleto y `.deb`). |
+| **Versión del documento** | 12 (2026-12-10) |
+| **Siguiente paso** | Fase 1 del plan (§11): prototipo de CAT y grabación con los radios reales |
+| **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
+
+Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
+historia de cómo se llegó a cada decisión está en el Anexo A. Los valores marcados como "por defecto"
+son configurables o ajustables durante el desarrollo sin cambiar el diseño.
+
+## Índice
+
+1. [Visión general](#1-visión-general)
+2. [Conceptos y glosario](#2-conceptos-y-glosario)
+3. [Alcance de la versión 1](#3-alcance-de-la-versión-1)
+4. [Interfaz de usuario](#4-interfaz-de-usuario)
+5. [Reglas de funcionamiento](#5-reglas-de-funcionamiento)
+6. [Exportación](#6-exportación)
+7. [Arquitectura técnica](#7-arquitectura-técnica)
+8. [Datos](#8-datos)
+9. [Build, empaquetado e instalación](#9-build-empaquetado-e-instalación)
+10. [Riesgos técnicos](#10-riesgos-técnicos)
+11. [Plan por fases](#11-plan-por-fases)
+- [Anexo A — Registro de decisiones](#anexo-a--registro-de-decisiones)
+- [Anexo B — Ejemplo original de Human Text](#anexo-b--ejemplo-original-de-human-text)
+
+---
+
+## 1. Visión general
+
+**SWL Notes** es una aplicación de escritorio para Linux que sirve de **cuaderno de escuchas de
+radio** (*Short Wave Listening*). Permite anotar rápidamente qué se oyó, dónde, cuándo y cómo, con
+grabaciones de audio e imágenes, y exportar el log en formatos estándar y legibles.
+
+Principios que guían el diseño:
+
+- **Todo en UTC.** Fechas, horas, sesiones y exportes usan siempre UTC.
+- **Rápido de anotar.** Se abre la app, se sintoniza y se guarda. Las sesiones se crean solas.
+- **CAT opcional.** Funciona igual de bien con un radio portátil sin control que con uno controlado
+  por hamlib. Con CAT, la frecuencia, el modo y el nivel se leen solos.
+- **Datos portables.** Todo vive en una sola carpeta: si se copia la carpeta, se conserva todo.
+- **Instalación limpia.** Se construye en Docker y se instala como paquete `.deb`.
+- **Software libre.** Licencia GPL-3.0-or-later.
+
+---
+
+## 2. Conceptos y glosario
+
+| Término | Significado |
+|---|---|
+| **Escucha** | Un registro del log: una frecuencia oída en un momento dado, con estación, modo, idioma, nivel, SINPO, comentarios y adjuntos. |
+| **Sesión** | Grupo de escuchas consecutivas sin pausas de más de 30 minutos entre ellas. Puede cubrir varias bandas. Se crea sola (§5.1). |
+| **Banda** | Clasificación de la frecuencia: `MW`, `49m`, `31m`… (§5.2). |
+| **Perfil de escucha** | Ubicación desde la que se escucha: país, provincia, ciudad y, opcionalmente, Grid Locator. |
+| **Radio / Antena** | Equipos definidos en la configuración. Cada escucha guarda cuáles se usaron. |
+| **Adjunto** | Grabación de audio (FLAC) o imagen asociada a una escucha. |
+| **CAT** | *Computer Aided Transceiver*: control del radio desde el ordenador. |
+| **hamlib / rigctld** | Biblioteca estándar de control de radios y su demonio de red (TCP). |
+| **Medidor S** | Nivel de señal en unidades S (S1…S9, y dB por encima de S9). |
+| **SINPO** | Valoración subjetiva de 5 dígitos (1–5): **S**eñal, **I**nterferencia, ruido (**N**oise), **P**ropagación, calidad general (**O**verall). |
+| **UNID** | Estación no identificada (*unidentified*). |
+| **ADIF** | Formato estándar de intercambio de logs de radioaficionado. |
+
+---
+
+## 3. Alcance de la versión 1
+
+**Incluido**
+
+| Área | Funcionalidad | Sección |
+|---|---|---|
+| Log | Escuchas con frecuencia, estación, modo, idioma, nivel S, SINPO y comentarios con corrección ortográfica ES + EN | §4.5–§4.8 |
+| Organización | Árbol Año › Mes › Sesión › Banda › Frecuencia; sesiones automáticas de 30 min | §4.4, §5.1 |
+| Edición | Modos *Nueva escucha*, *Viendo* y *Editando*; eliminar con confirmación y papelera | §4.3, §5.4 |
+| Radio | Display LED de frecuencia editable; CAT por hamlib (`rigctld` propio o externo) | §4.5, §7.2 |
+| Señal | Medidor S con actual, media de 60 s, mínimo y pico | §4.6 |
+| Sugerencias | Estación más reciente a ±5 kHz, con lista de anteriores; `UNID` por defecto | §4.7 |
+| Adjuntos | Grabación FLAC a 24 kHz (máx. 2:00 por defecto), reproducción e imágenes | §4.9, §7.3 |
+| Configuración | Radioescucha, perfiles, radios, antenas, audio y general | §4.10 |
+| Apariencia | Tema: seguir el sistema, claro u oscuro | §4.11 |
+| Idiomas | Interfaz en inglés, con traducción al español y preparada para más | §4.12 |
+| Exportación | CSV, ADIF (`.adi` / `.adx`) y Human Text; copia al portapapeles | §6 |
+| Datos | Carpeta portable con SQLite y `multimedia/`; copia de seguridad en `.zip` | §8 |
+| Instalación | `make && sudo make install` mediante Docker y `.deb` | §9 |
+
+**Fuera de alcance por ahora**
+
+- Distribuciones distintas de **Ubuntu 26.04**.
+- Cambio del idioma de la interfaz **sin reiniciar**.
+- Diccionarios ortográficos distintos de español e inglés.
+- Importar logs de otros programas.
+
+---
+
+## 4. Interfaz de usuario
+
+> Las capturas muestran la interfaz **en español**, con la traducción activa. El idioma fuente del
+> código es el inglés (§4.12).
+
+### 4.1 Principios de usabilidad
+
+1. **Modo siempre visible.** El panel derecho está siempre en uno de tres modos, indicado con una
+   franja de color (§4.3). Nunca hay duda de si *Guardar* crea una escucha o modifica una existente.
+2. **Nada solo escondido.** Todo lo que hay en un menú contextual tiene también un botón visible o un
+   atajo. El clic derecho es un acelerador, no la única vía.
+3. **No se pierde trabajo.** Si hay cambios sin guardar y el usuario cambia de escucha o cierra la
+   app, se pregunta **Guardar / Descartar / Cancelar**. La franja muestra "●" si hay cambios pendientes.
+4. **Confirmar solo lo destructivo, y con cifras.** Por ejemplo: *"Se eliminarán 1 sesión,
+   14 escuchas, 6 grabaciones y 3 imágenes."* El botón por defecto es **Cancelar** (§5.4).
+5. **Avisos discretos.** Tras guardar aparece un mensaje en la barra de estado, sin diálogo modal:
+   *"Guardado · 5024.8 kHz · 49m"*.
+6. **Teclado de primera clase.** Atajos para todo (§4.13), orden de tabulación lógico, y el display
+   de frecuencia se puede usar sin ratón.
+7. **Siempre listo para anotar.** El panel arranca en *Nueva escucha* y la sesión se crea al guardar.
+   En el primer arranque, un asistente breve (radioescucha → ubicación → radio) deja la app lista.
+8. **Desactivar en lugar de ocultar.** Lo que no está disponible (p. ej., el medidor S sin CAT) se ve
+   gris, con un tooltip que explica el motivo.
+9. **UTC visible y estado persistente.** Reloj UTC permanente en la barra de estado. La geometría de
+   la ventana, el divisor y el estado del árbol se recuerdan entre usos.
+
+### 4.2 Ventana principal
+
+![Ventana principal](mockup/main.png)
+
+| Zona | Contenido |
+|---|---|
+| **Barra de herramientas** | ⚙ Configuración · ＋ Nueva sesión (fuerza una sesión nueva, §5.1) · ⇪ Exportar |
+| **Panel izquierdo** | Buscador (estación o kHz) y árbol de sesiones (§4.4) |
+| **Franja de modo** | Modo actual, sesión activa y tiempo desde la última escucha; botón ✎ Editar |
+| **Fila de equipo** | Desplegables de ubicación, radio, antena y entrada de audio; indicador CAT |
+| **Display de frecuencia** | LED de 7 segmentos con banda y modo (§4.5); a la derecha, ⏺ Grabar y ▶ Reproducir |
+| **Medidor S** | Barras de nivel actual y media de 60 s, con marcas de mínimo y pico (§4.6) |
+| **Datos de la escucha** | Estación; modo, idioma y SINPO; comentarios (§4.7, §4.8) |
+| **Adjuntos** | Tarjetas de grabaciones e imágenes; botones Grabar e Imagen (§4.9) |
+| **Acciones** | Descartar · **Guardar (Ctrl+Enter)** |
+| **Barra de estado** | Último aviso, estado CAT y reloj UTC |
+
+Comportamiento de la fila de equipo:
+
+- Un cambio en los desplegables de ubicación, radio, antena o audio se aplica a las escuchas
+  **siguientes** y se **recuerda** para las próximas escuchas y sesiones, también tras reiniciar.
+  Las escuchas ya guardadas conservan sus valores.
+- **Indicador CAT**: ● verde = conectado, ● rojo = error (un clic reintenta), gris = el radio no
+  tiene CAT.
+
+### 4.3 Modos del panel derecho
+
+| Modo | Franja | Cómo se entra | Qué se puede editar | Guardar (Ctrl+Enter) |
+|---|---|---|---|---|
+| **Nueva escucha** | verde | Al abrir la app, con ＋ o tras guardar | Todo | Crea una escucha en la sesión activa, o en una nueva si no la hay (§5.1) |
+| **Viendo** | gris | Clic en una frecuencia del árbol, o menú *Ver* | Frecuencia, modo, estación, idioma, SINPO y comentarios, como punto de partida. Los datos de la sesión son de solo lectura | Crea una **escucha nueva** con la hora UTC actual (ver abajo) |
+| **Editando** | ámbar | Botón ✎, Ctrl+E/F2 o menú *Editar* | Todo, incluidos los adjuntos | **Modifica** la escucha existente. **Esc** cancela |
+
+Al guardar desde **Viendo**:
+
+- La escucha nueva va a la sesión activa. Si no hay ninguna, se crea una sesión nueva con la hora actual.
+- Si los comentarios no cambiaron, se pregunta: *"¿Reutilizar el comentario anterior?"*
+  **[Reutilizar] [Editar]**.
+- Los adjuntos de la escucha original **no** se copian. La nueva guarda una referencia a la original
+  (`copied_from_id`).
+
+Al cargar una escucha del árbol con CAT conectado, el radio **se sintoniza** en su frecuencia y modo.
+Si hay una grabación en curso, se pregunta antes de cambiar.
+
+### 4.4 Árbol de sesiones
+
+Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
+
+```
+▾ 2026
+  ▸ Enero
+  ▾ Febrero
+    ▸ Sesión d1, 02:15z
+    ▾ Sesión d1, 21:02z          activa
+      ▾ MW
+          670 - Radio Progreso
+          800 - TWN
+          1180 - Radio Martí          🎙🖼
+      ▾ 49m
+          5010 - WRMI Legends
+          5024.8 - Radio Rebelde      🎙
+    ▸ Sesión d3, 23:40z
+```
+
+| Nivel | Formato | Ejemplo (inglés / español) |
+|---|---|---|
+| Año | número | `2026` |
+| Mes | nombre en el idioma de la interfaz | `February` / `Febrero` |
+| Sesión | `Session d<día>, <HH:MM>z`: día del mes y hora UTC de inicio | `Session d1, 21:02z` / `Sesión d1, 21:02z` |
+| Banda | nombre corto sin espacio (§5.2) | `MW`, `49m`, `FM` |
+| Frecuencia | `<kHz> - <estación>` (formato de kHz en §5.3) | `5024.8 - Radio Rebelde` |
+
+- **Orden**: años, meses y sesiones en orden cronológico ascendente. Bandas y frecuencias de menor a
+  mayor frecuencia. Si una frecuencia se repite en la sesión, aparece dos veces, ordenada por hora.
+- La sesión activa aparece en negrita con la etiqueta *activa*. Al abrir la app, el árbol se
+  despliega en ella (o en la última sesión).
+- Las etiquetas son limpias: los iconos 🎙🖼 indican adjuntos y el resto va en el **tooltip**
+  (ubicación, radio y antena de la sesión, número de escuchas, y hora y nivel de cada escucha).
+- **Un clic** en un nodo con hijos lo despliega o contrae. **Un clic** en una frecuencia la carga en
+  modo *Viendo*.
+- **Menús contextuales**:
+
+  | Nodo | Acciones |
+  |---|---|
+  | Año, mes, sesión | Exportar…, Eliminar… |
+  | Banda | Exportar…, Eliminar… |
+  | Frecuencia | Ver, Editar, Eliminar… |
+
+- **Teclado**: ↑↓ navegar · ←→ contraer/desplegar · Enter ver · F2 editar · Supr eliminar.
+- **Buscador** (Ctrl+F): filtra el árbol por estación o kHz.
+
+### 4.5 Display de frecuencia
+
+- **10 dígitos en Hz** (`0.000.000.000`, hasta 9,999 GHz) agrupados de 3 en 3, verde sobre negro.
+  Los ceros a la izquierda se ven **apagados**, como en un LED real. Los segmentos se dibujan con
+  `QPainter`, sin fuentes.
+- **Ratón**:
+  - Clic en la **mitad superior** de un dígito = +1. Clic en la **mitad inferior** = −1.
+  - Rueda arriba = +1. Rueda abajo = −1.
+  - Hay **acarreo y préstamo**: 9 + 1 pasa a 0 y suma 1 al dígito de la izquierda, y 0 − 1 pasa a 9
+    y resta 1 al de la izquierda.
+  - Límites: 0 Hz y el máximo del display, o el rango del radio si hamlib lo informa.
+  - Al pasar el ratón, el dígito se ilumina y muestra ▲/▼ en la mitad activa.
+- **Teclado**: ←→ elige el dígito, ↑↓ lo cambia, y se puede escribir un valor en kHz y pulsar Enter.
+- **Doble clic** abre un campo para escribir la frecuencia directamente.
+- A la derecha del display se muestran la **banda** y el **modo** actuales.
+- **Con CAT**, la frecuencia se lee del radio y los cambios hechos en el display se envían al radio
+  (§7.2).
+
+### 4.6 Medidor S y SINPO
+
+**Medidor S** (solo si el radio informa del nivel por CAT)
+
+- Escala: S1 … S9 | +10 +20 +40 +60 dB. La zona por encima de S9 va sombreada.
+- Dos barras: **actual** (brillante) y **media de los últimos 60 s** (tenue). La media **se reinicia
+  al cambiar de frecuencia**.
+- Marcas de **mínimo** y **pico** de la ventana de 60 s. El texto muestra *actual · media · mín · pico*.
+- Al guardar se registran los cuatro valores.
+- Si el radio no informa del nivel, el medidor aparece desactivado con un tooltip que lo explica.
+
+**SINPO** (siempre visible, con o sin CAT)
+
+- Cinco casillas del 1 al 5, validadas, con leyenda **S I N P O** y un botón ⓘ con la explicación:
+  *S Señal · I Interferencia · N Ruido · P Propagación · O Calidad general (5 = excelente … 1 = inutilizable)*.
+- Es **opcional**: se puede guardar sin rellenarlo.
+- Con medidor S, el dígito **S** se **sugiere** en gris a partir de la media de 60 s, sin imponerlo:
+
+  | Media | ≥ S9+10 | S8–S9 | S6–S7 | S4–S5 | ≤ S3 |
+  |---|---|---|---|---|---|
+  | S sugerido | 5 | 4 | 3 | 2 | 1 |
+
+  Los dígitos I, N, P y O los pone siempre el oyente.
+
+### 4.7 Estación, modo e idioma
+
+**Estación** — campo editable con autocompletado.
+
+- **Relleno automático**: al cambiar la frecuencia (tras ~400 ms sin cambios), busca la escucha
+  **más reciente a ±5 kHz** y pone su estación. Si no hay ninguna, pone **`UNID`**.
+- El valor automático se ve en *cursiva gris* hasta que el usuario lo confirma o lo cambia. Nunca
+  sustituye lo que el usuario ya escribió en esa escucha.
+- **Al hacer clic** se despliegan las estaciones anteriores a ±5 kHz, con su frecuencia y la fecha de
+  la última escucha (`Radio Rebelde — 5024.8 kHz — 2026-01-28`), ordenadas por cercanía y luego por
+  fecha. Siempre se puede escribir una identificación propia.
+- Al aceptar una sugerencia, también se sugieren su **modo** e **idioma**, si aún no se han tocado.
+- La tolerancia (±5 kHz) se configura en ⚙ → General.
+
+**Modo** — desplegable editable: **AM / FM / CW / LSB / USB**.
+
+- **Sin CAT**: se elige a mano. Por defecto se propone el último modo usado en esa banda.
+- **Con CAT**: se lee del radio (§7.2) y, si se cambia en la interfaz, se envía al radio.
+
+**Idioma** — desplegable editable con autocompletado.
+
+- Lista inicial: Español, Inglés, Portugués, Francés, Árabe, Chino (mandarín), Ruso, Alemán, Coreano
+  y Japonés, mostrados en el idioma de la interfaz.
+- Admite **cualquier texto**: *"Posible inglés"*, *"¿Dialecto árabe?"*, *"Esperanto"*. Los textos
+  nuevos se recuerdan, y la lista se ordena por uso.
+- Puede quedar vacío. Se guarda el texto tal cual se eligió.
+
+### 4.8 Comentarios
+
+- Editor de texto con **corrección ortográfica en español e inglés a la vez**: una palabra es
+  correcta si existe en cualquiera de los dos diccionarios. Las faltas se subrayan en rojo, y con
+  clic derecho se ven sugerencias y la opción *"Añadir al diccionario"*.
+- **Enter** = nueva línea · **Ctrl+Enter** = guardar según el modo (§4.3).
+
+### 4.9 Adjuntos
+
+- **Grabar** (⏺, botón 🎙 o Ctrl+R): graba la entrada de audio seleccionada en **FLAC a 24 kHz**
+  (§7.3).
+  - El botón muestra el tiempo **`m:ss / máx`** y una barra de progreso.
+  - Al llegar al máximo (**2:00 por defecto**), la grabación se detiene sola y se avisa.
+  - Se pueden hacer **varias grabaciones** por escucha.
+- **Reproducir** (▶ o Ctrl+P): reproduce la grabación seleccionada, o la última si no hay ninguna
+  seleccionada, por el dispositivo de salida configurado.
+- **Imagen** (📷 o Ctrl+I): añade PNG, JPG o WEBP. También se puede **arrastrar y soltar** o
+  **pegar** (Ctrl+V) sobre el panel, lo más cómodo para capturas de un waterfall SDR.
+- **Lista de adjuntos**: tarjetas con la duración de cada grabación y la miniatura de cada imagen.
+  - **Doble clic** abre el adjunto: las imágenes en el visor del sistema y el audio en la app.
+  - **Supr** o clic derecho → *Eliminar* (con confirmación), *Abrir carpeta*, *Renombrar*.
+  - Un clic derecho sobre ⏺ o ▶ muestra también la lista de grabaciones, como atajo.
+- Los adjuntos de una escucha **aún no guardada** se escriben en disco desde el principio y se
+  asocian al guardar. Si se descarta la escucha, se pregunta qué hacer con ellos.
+
+### 4.10 Configuración (⚙)
+
+![Configuración › Radios](mockup/config.png)
+
+Ventana con pestañas. Las que gestionan listas tienen la lista a la izquierda, el formulario a la
+derecha y los botones *Añadir / Duplicar / Archivar*. Un elemento archivado deja de aparecer en los
+desplegables, pero las escuchas antiguas lo conservan.
+
+| Pestaña | Contenido |
+|---|---|
+| **Radioescucha** | Nombre, apellidos, indicativo (opcional) e **idioma de la interfaz** (§4.12) |
+| **Perfiles de escucha** | Nombre, país, provincia, ciudad y Grid Locator opcional (formato `AA00aa` validado) |
+| **Radios** | Nombre y casilla *Soporta CAT*. Con CAT: conexión (`rigctld` propio o externo), parámetros y tiempos (§7.2), y botón **Probar conexión** |
+| **Antenas** | Lista. Por defecto: *Telescópica integrada* e *Hilo largo* |
+| **Audio** | Dispositivo de grabación (con vúmetro de prueba) y de reproducción; duración máxima de grabación (**2:00**); frecuencia de muestreo (**24 kHz**; opciones 16 / 22,05 / 24 / 48), con una nota que indica si el dispositivo graba a 24 kHz directamente o se reduce desde 48 kHz |
+| **General** | **Tema** (§4.11); tolerancia de estación (**±5 kHz**); pausa máxima entre escuchas de una sesión (**30 min**); lista de idiomas sugeridos; carpeta de datos; copia de seguridad `.zip` |
+
+**Probar conexión** lee frecuencia, modo y nivel, mide el tiempo de respuesta real del radio y
+sugiere un intervalo de consulta, con un botón *Aplicar*.
+
+### 4.11 Tema
+
+- Opciones en ⚙ → General → *Apariencia*: **Seguir el sistema** (por defecto), **Claro** u **Oscuro**.
+- El cambio se aplica **al instante**, sin reiniciar. Con *Seguir el sistema*, la app cambia sola si
+  el usuario cambia el tema del escritorio con la app abierta.
+- El display LED es **siempre** verde sobre negro. El resto de elementos propios (medidor S, franjas
+  de modo, tarjetas de adjuntos, subrayado ortográfico) tienen variantes clara y oscura con un
+  contraste legible (WCAG AA).
+
+### 4.12 Idiomas de la interfaz
+
+- **Idioma fuente: inglés.** **Traducción incluida: español.** Se pueden añadir más idiomas sin
+  tocar el código: la app detecta las traducciones instaladas y las ofrece en el selector (§9.4).
+- **Selector**: ⚙ → Radioescucha → *Idioma de la interfaz*: *English* (por defecto), *Español* o
+  *Automático* (el idioma del sistema, si hay traducción).
+- **Al cambiar el idioma**, un diálogo avisa de que el cambio se aplica al reiniciar, con
+  **[Reiniciar ahora] [Más tarde]**. *Reiniciar ahora* comprueba antes que no haya cambios sin
+  guardar ni una grabación en curso.
+- También se cargan las traducciones de Qt, para que los diálogos estándar salgan en el mismo idioma.
+- **No se traducen**:
+  - Los datos del usuario: estaciones, comentarios e idiomas anotados.
+  - Las abreviaturas técnicas: `UNID`, `SINPO`, `AM/FM/CW/LSB/USB`, `MW`, `49m`, y la `d` y la `z`
+    de las etiquetas de sesión.
+
+### 4.13 Atajos de teclado
+
+| Atajo | Acción |
+|---|---|
+| Ctrl+Enter | Guardar (según el modo) |
+| Esc | Cancelar la edición / descartar |
+| Ctrl+E, F2 | Editar la escucha cargada |
+| Ctrl+N | Forzar una sesión nueva |
+| Ctrl+R | Grabar / detener |
+| Ctrl+P | Reproducir / detener |
+| Ctrl+I | Añadir imagen |
+| Ctrl+F | Buscar en el árbol |
+| Ctrl+Shift+E | Exportar… |
+| Ctrl+, | Configuración |
+
+---
+
+## 5. Reglas de funcionamiento
+
+### 5.1 Sesiones automáticas
+
+- Una **sesión** agrupa escuchas consecutivas **sin pausas de más de 30 minutos** entre ellas (el
+  umbral se configura en ⚙ → General). Una sesión **puede cubrir varias bandas**: cambiar de banda no
+  abre otra.
+- **Sesión activa**: la más reciente cuya última escucha (o su inicio, si aún no tiene escuchas) fue
+  hace 30 minutos o menos.
+- **Al guardar** en los modos *Nueva escucha* o *Viendo*:
+  - Si hay sesión activa, la escucha se añade a ella.
+  - Si no, se **crea una sesión nueva** con la hora UTC actual, y la barra de estado lo indica:
+    *"Nueva sesión d1, 23:40z"*.
+- **Editar** una escucha antigua no la cambia de sesión ni reactiva su sesión.
+- Una sesión nueva usa la ubicación, el radio, la antena y el audio seleccionados en ese momento.
+- **＋ / Ctrl+N** fuerza una sesión nueva aunque la activa siga abierta, por ejemplo al cambiar de
+  ubicación. Si una sesión forzada se queda sin escuchas, se elimina sola al cerrar la app.
+- **Medianoche UTC**: una sesión que empieza a las 23:50 y sigue a las 00:10 se queda entera en el
+  día y el mes en que **empezó** (`Sesión d31, 23:50z`).
+- La franja de modo muestra *"Sesión d1, 21:02z · última escucha hace 12 min"*, y se pone en ámbar
+  cuando faltan menos de 5 minutos para que la siguiente escucha abra otra sesión.
+
+### 5.2 Plan de bandas
+
+La banda de cada escucha se calcula a partir de su frecuencia, en este orden:
+
+1. **Bandas de radiodifusión**: LW, MW, 120m, 90m, 75m, 60m, 49m, 41m, 31m, 25m, 22m, 19m, 16m,
+   15m, 13m, 11m y FM.
+2. **Bandas de radioaficionado**: 160m … 10m, 6m, 2m y 70cm.
+3. Si no encaja en ninguna: **Utilitaria**, con su rango en MHz.
+
+### 5.3 Formatos de frecuencia y hora
+
+| Dato | Formato | Ejemplos |
+|---|---|---|
+| Frecuencia en árbol y exportes | kHz sin unidad, **punto decimal** en todos los idiomas, sin ceros sobrantes | `670`, `5010`, `5024.8` |
+| Frecuencia almacenada | Hz, número entero | `5024800` |
+| Fecha y hora | UTC, formato ISO | `2026-02-01 21:02` |
+| Hora en etiquetas y Human Text | `HH:MMz` o `HHMMz` | `21:02z`, `2102z` |
+
+### 5.4 Eliminación
+
+- Se pueden eliminar años, meses, sesiones, bandas, escuchas y adjuntos, siempre con confirmación.
+- La confirmación enumera **qué se elimina**: sesiones, escuchas, grabaciones e imágenes. El botón
+  por defecto es **Cancelar**.
+- Los archivos de grabaciones e imágenes van a la **papelera del sistema**, no se borran
+  definitivamente.
+
+---
+
+## 6. Exportación
+
+![Diálogo Exportar](mockup/export.png)
+
+### 6.1 Diálogo
+
+- Se abre con **⇪ Exportar**, con **Ctrl+Shift+E** o desde el clic derecho de un año, mes, sesión o
+  banda del árbol (con ese ámbito ya elegido).
+- **Qué exportar**: todo el log, un año, un mes, la sesión seleccionada o un rango UTC, y opcionalmente
+  solo lo que coincide con el buscador del árbol.
+- **Formato**: CSV, ADIF o Human Text, cada uno con sus opciones.
+- **Recuento** antes de exportar: escuchas, sesiones, bandas, radios y antenas incluidos.
+- **Vista previa** en vivo del resultado.
+- **Incluir archivos adjuntos**: genera un `.zip` con el archivo exportado y una carpeta
+  `multimedia/`. Las rutas del exporte son relativas a ese zip.
+- Botones **Copiar al portapapeles** y **Exportar**. La app recuerda el último formato, las opciones
+  y la carpeta de destino.
+
+### 6.2 CSV
+
+UTF-8, RFC 4180, una fila por escucha. Los nombres de columna van siempre en inglés, para que el
+archivo no cambie según el idioma de la interfaz.
+
+```
+date_utc,time_utc,freq_khz,band,mode,station,language,sinpo,s_avg,s_now,s_min,s_peak,location,grid,radio,antenna,session,comments,attachments
+2026-02-01,21:05,5024.8,49m,AM,Radio Rebelde,Español,44344,S6,S7,S5,S8,Casa,FL03,FT-100D,Hilo largo,d1 21:02z,"Noticiero nacional, QSB lento",rec1.flac;img1.png
+```
+
+Opciones:
+- Separador `,` o `;` (con `;`, Excel y LibreOffice en español lo abren directamente).
+- BOM UTF-8 sí/no.
+- Nivel S como `S7` o en dB relativos a S9.
+
+### 6.3 ADIF
+
+ADIF 3.1.x, una entrada por escucha, marcada como SWL. Se ofrece en **`.adi`** (ASCII: pierde los
+acentos, como en *Radio Martí*) y en **`.adx`** (XML, UTF-8: los conserva con los campos `*_INTL`).
+
+| Campo ADIF | Origen |
+|---|---|
+| `QSO_DATE`, `TIME_ON` | Fecha y hora UTC de la escucha |
+| `FREQ` | Frecuencia en MHz (`5.0248`) |
+| `BAND` | Solo si es una banda definida en ADIF (de radioaficionado). Las de radiodifusión (`49m`) se omiten |
+| `MODE`, `SUBMODE` | `AM`, `FM`, `CW`; LSB/USB se exportan como `MODE=SSB` con `SUBMODE=LSB` o `USB` |
+| `CALL` | **Nombre de la estación** (las emisoras no tienen indicativo) |
+| `SWL` | `Y` |
+| `RST_RCVD` | SINPO (`44344`) |
+| `COMMENT`, `NOTES` | Comentarios (en una línea, o multilínea) |
+| `STATION_CALLSIGN`, `OPERATOR` | Indicativo del radioescucha, si tiene |
+| `MY_GRIDSQUARE`, `MY_CITY`, `MY_STATE`, `MY_COUNTRY` | Perfil de escucha |
+| `MY_RIG`, `MY_ANTENNA` | Radio y antena |
+| `APP_SWLNOTES_LANGUAGE`, `APP_SWLNOTES_S_AVG`, … | Campos propios para lo que ADIF no cubre |
+
+La cabecera incluye `ADIF_VER`, `PROGRAMID=SWL Notes`, `PROGRAMVERSION` y `CREATED_TIMESTAMP`.
+
+### 6.4 Human Text
+
+Texto plano (`.txt`, UTF-8) para leer, pegar en un foro o grupo, o mandar por correo. Se basa en el
+ejemplo del Anexo B, con reglas fijas para que sea consistente.
+
+**Ejemplo**
+
+```
+RX session for February 1, 2026 from 2102 UTC
+
+Legend for the radios/antennas:
+
+* [RA]: Yaesu FT-100D
+* [RB]: TECSUN PL-880
+* [AA]: Hilo largo
+* [AB]: Telescópica integrada
+
+49m
+===
+5010 - 2113z - WRMI Legends, English [RA/AA] S9+10dB SINPO: 44344 Wavescan program
+5024.8 - 2118z - Radio Rebelde, Español [RB/AB] S7-9 SINPO: 34344 Noticiero / QSB lento
+5025 - 2121z - UNID [RA/AA] S3 sounds like arabic speech
+
+31m
+===
+9490 - 2141z - R. República, French [RA/AA] S9+20dB good signal
+```
+
+**Estructura**
+
+- Cada sesión empieza con una cabecera: `RX session for <fecha larga> from <HHMM> UTC`, con la fecha
+  de **inicio** de la sesión.
+- Después va la leyenda de radios y antenas (ver reglas abajo).
+- Luego, cada banda: su nombre, un subrayado `===` del mismo largo y las escuchas, una por línea.
+- Hay una línea en blanco entre bandas y dos entre sesiones.
+- **Orden**: sesiones cronológicas; dentro de cada sesión, bandas y escuchas de menor a mayor
+  frecuencia, y por hora si se repite una frecuencia.
+
+**Línea de escucha** (siempre una sola línea)
+
+```
+<kHz> - <HHMM>z - <estación>[, <idioma>] [<etiqueta>] [<nivel>] [SINPO: <sinpo>] [<comentarios>]
+```
+
+| Parte | Regla |
+|---|---|
+| `<kHz>` | Formato de §5.3 (`5010`, `5024.8`) |
+| `<HHMM>z` | Hora UTC de la escucha (`0025z`) |
+| `<estación>` | Tal cual se guardó, incluidas las dudas (`WRMI?`); `UNID` si no se identificó |
+| `, <idioma>` | Solo si el idioma tiene valor |
+| `[<etiqueta>]` | Código de radio y/o antena, según la leyenda; se omite con un solo radio y una sola antena |
+| `<nivel>` | Solo con medidor S: la media de 60 s (`S7`, `S9+30dB`). Si entre mínimo y pico hay 2 o más unidades S y la señal no pasa de S9, se escribe el rango (`S7-9`) |
+| `SINPO: <sinpo>` | Solo si se registró |
+| `<comentarios>` | Los saltos de línea se sustituyen por ` / ` |
+
+**Leyenda** (se calcula para cada sesión, con los radios y antenas que se usaron en ella)
+
+| Caso | Cabecera | Etiqueta en cada línea |
+|---|---|---|
+| 1 radio y 1 antena | `Radio: Yaesu FT-100D · Antenna: Hilo largo`, sin códigos | ninguna |
+| Varios radios, 1 antena | Leyenda `[RA]`, `[RB]`… y `Antenna: …` | `[RA]` |
+| 1 radio, varias antenas | `Radio: …` y leyenda `[AA]`, `[AB]`… | `[AA]` |
+| Varios radios y varias antenas | Leyenda completa | `[RA/AA]` |
+
+Los códigos se asignan por orden de primer uso en la sesión: el primer radio es `RA`, el segundo
+`RB`, y lo mismo con las antenas (`AA`, `AB`…).
+
+**Opciones**
+
+- **Idioma de los textos fijos** (*RX session for…*, *Legend…*): **English** por defecto, o el de la
+  interfaz. En español: *"Sesión RX del 1 de febrero de 2026 desde las 2102 UTC"*. Los datos del
+  usuario no se traducen.
+- **Frecuencia nominal** (desactivada por defecto): redondea a kHz enteros y, si la frecuencia real
+  es distinta, la añade al final: `5025 … (5024.850 kHz)`.
+- **Incluir adjuntos en cada línea** (desactivada por defecto): añade `[rec 0:42] [img]`.
+
+---
+
+## 7. Arquitectura técnica
+
+### 7.1 Stack
+
+| Pieza | Elección | Motivo |
+|---|---|---|
+| Lenguaje | **Python 3** | — |
+| GUI | **PySide6** (Qt 6.10, estilo Fusion) | Binding oficial del Qt Project y al ritmo de Qt. Licencia LGPL v3, la más libre de las opciones (PyQt6 es GPL o comercial y lo mantiene un tercero) |
+| CAT | **hamlib vía `rigctld`** (TCP) | El radio va en otro proceso: si se cuelga, la interfaz sigue funcionando. Permite radios remotos o compartidos |
+| Captura de audio | **`QAudioSource`** (QtMultimedia) | Control exacto del formato de captura |
+| Codificación | **FLAC** con `python3-soundfile` (libsndfile) | Sin pérdida, abierto, sin los artefactos de MP3 |
+| Diezmado | **numpy** | Filtro paso bajo para pasar de 48 a 24 kHz |
+| Reproducción | **`QMediaPlayer` + `QAudioOutput`** | Reproduce FLAC con el backend FFmpeg de Qt |
+| Ortografía | **pyenchant** + `hunspell-es` + `hunspell-en-us` | Resaltado con `QSyntaxHighlighter` |
+| Base de datos | **SQLite** (`sqlite3` de la biblioteca estándar) | Sin dependencias; migraciones con `PRAGMA user_version` |
+| Traducciones | **Qt Linguist** (`tr()` → `.ts` → `.qm`) | Sistema estándar de Qt |
+| Tema | `QStyleHints.setColorScheme()` (Qt ≥ 6.8) | Claro, oscuro o del sistema, en caliente |
+| Tests | **pytest** + `pytest-qt`, dentro de Docker | — |
+| Metadatos del paquete Python | **`pyproject.toml`** (setuptools) | Estándar de Python: nombre, versión, punto de entrada `swl-notes` y datos del paquete |
+| Empaquetado | **debhelper** + **dh-python** (`pybuild`) | Forma estándar de empaquetar apps Python en Debian/Ubuntu. No se usa CMake: en una app solo Python no hay nada que compilar |
+
+Todas las dependencias existen como paquetes de **Ubuntu 26.04**, así que no hace falta pip ni venv:
+`python3-pyside6.*`, `python3-soundfile`, `python3-numpy`, `python3-enchant`, `hunspell-es`,
+`hunspell-en-us`, `libhamlib-utils` y `qt6-translations-l10n`.
+
+### 7.2 CAT
+
+**Conexión.** La app siempre habla con `rigctld` por TCP. En cada radio se elige uno de dos modos:
+
+| Modo | Qué hace la app | Se configura |
+|---|---|---|
+| **Gestionado** (por defecto) | Arranca su propio `rigctld` en un puerto local libre al seleccionar el radio, lo detiene al cambiar de radio o al salir, y lo reinicia si se cae (avisando en el indicador CAT) | Modelo hamlib (buscable, de `rigctl -l`), puerto serie, baudios, bits, paridad, stop, handshake y dirección CI-V |
+| **Externo** | Se conecta como **cliente** a un `rigctld` que ya está corriendo; nunca lo arranca ni lo detiene. Sirve para un radio en otra máquina o compartido con WSJT-X o fldigi | IP/host y puerto (por defecto `127.0.0.1:4532`) |
+
+**Tiempos** (por radio, en la sección *Avanzado*)
+
+| Parámetro | Por defecto | Notas |
+|---|---|---|
+| Consulta de frecuencia y modo | 250 ms | Para radios lentos como el FT-100D, 500–1000 ms |
+| Consulta de nivel S | 250 ms | 0 = desactivado |
+| Espera antes de enviar | 150 ms | Tras el último giro de la rueda, para no saturar el radio |
+| Timeout | 1000 ms | Modo gestionado: opción `timeout` de hamlib. Modo externo: timeout del socket |
+| Reintentos | 2 | Opción `retry` de hamlib (solo gestionado) |
+| Retardo entre bytes | 0 ms | Opción `write_delay` de hamlib (solo gestionado) |
+| Retardo tras comando | 0 ms | Opción `post_write_delay` de hamlib (solo gestionado) |
+
+En modo externo, las opciones que solo tienen sentido al lanzar `rigctld` aparecen desactivadas.
+
+**Nivel S.** Se lee `STRENGTH` de hamlib, en dB relativos a S9 (cada unidad S son 6 dB).
+
+**Modos.** Los modos de hamlib se agrupan así:
+
+| hamlib | SWL Notes |
+|---|---|
+| `AM`, `AMS`, `SAM` | AM |
+| `FM`, `FMN`, `WFM` | FM |
+| `CW`, `CWR` | CW |
+| `LSB`, `PKTLSB` | LSB |
+| `USB`, `PKTUSB` | USB |
+| otros (`RTTY`, `DSB`…) | el nombre de hamlib tal cual |
+
+Al cambiar el modo en la interfaz se envía al radio con `set_mode`, usando el ancho de banda por
+defecto del radio.
+
+### 7.3 Audio
+
+- **Captura**: PCM mono de 16 bits a **24 kHz**. El audio útil de una escucha ocupa 2–10 kHz, así que
+  muestrear más rápido no aporta nada.
+- **Si el dispositivo no acepta 24 kHz**, se captura a **48 kHz** y se reduce a 24 kHz (filtro FIR
+  paso bajo a ~10 kHz y una de cada dos muestras). El archivo final siempre queda a 24 kHz.
+- **Formato**: **FLAC**, escrito en disco a medida que se graba, para no perder nada si la app se
+  cierra de golpe.
+- **Tamaño**: unos 1,5 MB por minuto, así que una grabación de 2 minutos ocupa unos 3 MB.
+
+### 7.4 Estructura del código
+
+```
+swl-notes/
+├── IDEA.md  LICENSE  Makefile  pyproject.toml
+├── docker/               # Dockerfile (ubuntu:26.04 + herramientas) y build-deb.sh
+├── debian/               # control, rules, changelog, copyright, install, manpages
+├── data/                 # swl-notes.desktop, icono SVG, página de manual
+├── translations/         # swl-notes_es.ts (fuentes de traducción)
+├── mockup/               # mockups HTML y PNG
+├── tests/
+└── src/swl_notes/
+    ├── app.py            # arranque, rutas de datos, idioma, tema
+    ├── db/               # esquema, migraciones, repositorios
+    ├── domain/           # sesiones, plan de bandas, sugerencias de estación
+    ├── cat/              # cliente rigctld, gestor del proceso, sondeo
+    ├── audio/            # grabación FLAC, diezmado, reproducción
+    ├── export/           # CSV, ADIF, Human Text, copia .zip
+    ├── i18n/             # .qm compilados (se generan en el build, no se versionan)
+    └── ui/               # ventana, árbol, configuración, diálogos
+        └── widgets/      # FrequencyDisplay, SMeter, SinpoField, SpellTextEdit,
+                          # StationField, AttachmentsPanel
+```
+
+---
+
+## 8. Datos
+
+### 8.1 Carpeta portable
+
+Todo vive en **una sola carpeta**: `~/.local/share/swl-notes/` (`$XDG_DATA_HOME`). La configuración
+se guarda dentro de la propia base de datos, así que no se usa `~/.config`.
+
+```
+~/.local/share/swl-notes/
+├── swl-notes.sqlite
+└── multimedia/
+    └── 2026/02/01/                  # fecha UTC de la escucha
+        ├── L000123_rec1.flac
+        ├── L000123_rec2.flac
+        └── L000123_img1.png
+```
+
+- La base de datos guarda **rutas relativas**, así que la carpeta se puede mover o copiar a otro equipo.
+- Otra carpeta se puede indicar con `swl-notes --data-dir /ruta` o con la variable `SWL_NOTES_DIR`
+  (útil para llevarla en un USB).
+- **Copia de seguridad** (⚙ → General): consolida la base de datos y comprime la carpeta en un
+  `.zip`. Copiar la carpeta con la app abierta podría dejar la base de datos inconsistente.
+
+### 8.2 Modelo de datos
+
+```
+operator    (id=1, first_name, last_name, callsign, ui_language)
+location    (id, name, country, province, city, grid_locator?, archived)
+radio       (id, name, has_cat,
+             cat_backend ['managed'|'external'],
+             hamlib_model?, serial_port?, baud?, data_bits?, stop_bits?, parity?, handshake?,
+             civ_address?,                                   -- solo 'managed'
+             rigctld_host, rigctld_port,                     -- 'external': destino; 'managed': puerto local
+             poll_freq_ms, poll_level_ms, debounce_ms, timeout_ms, retry,
+             write_delay_ms, post_write_delay_ms,
+             archived)
+antenna     (id, name, notes, archived)                      -- iniciales: "Telescópica integrada", "Hilo largo"
+setting     (key, value)                                     -- tema, audio, rec_max_seconds=120,
+                                                             -- station_tolerance_khz=5,
+                                                             -- session_gap_minutes=30, últimos desplegables…
+
+session     (id, started_utc, location_id, radio_id, antenna_id, audio_input, forced)
+listening   (id, session_id, created_utc, updated_utc?,
+             freq_hz, band, mode, station, language,
+             radio_id, antenna_id,                           -- pueden variar dentro de la sesión
+             s_avg_db?, s_now_db?, s_min_db?, s_peak_db?,    -- solo con medidor S
+             sinpo?, comments,
+             copied_from_id?)                                -- si se creó desde otra escucha
+attachment  (id, listening_id, kind ['audio'|'image'], rel_path, created_utc,
+             duration_s?, sample_rate?)
+```
+
+- La frecuencia se guarda en Hz (entero). La banda se calcula al guardar.
+- Un índice sobre `freq_hz` hace instantánea la búsqueda de estaciones a ±5 kHz.
+- La última actividad de una sesión es la hora de su última escucha, y determina si sigue activa.
+- `station` vale `UNID` si no se identificó.
+
+---
+
+## 9. Build, empaquetado e instalación
+
+### 9.1 Comandos
+
+El **Makefile** es la interfaz para el usuario. Por debajo, el `.deb` se construye con el sistema
+estándar de Debian (**debhelper** + **dh-python**) dentro de un contenedor Docker. No se usa CMake.
+
+| Comando | Qué hace |
+|---|---|
+| `make` | Construye la imagen Docker (ubuntu:26.04) y, dentro de ella, ejecuta `dpkg-buildpackage`: compila las traducciones, pasa los tests, genera el paquete, lo revisa con `lintian` y lo deja en `dist/swl-notes_<versión>_all.deb` |
+| `sudo make install` | Instala ese `.deb` con `apt`, que resuelve las dependencias |
+| `make uninstall` | `apt remove swl-notes` |
+| `make test` | Ejecuta los tests en el contenedor (Qt en modo `offscreen`) |
+| `make run` | Arranca la app desde el código fuente, en el equipo (`python3 -m swl_notes`). Necesita PySide6 en el equipo: lo instala `sudo make install`, o `sudo apt install python3-pyside6.qtwidgets python3-pyside6.qtmultimedia` |
+| `make i18n` | Actualiza los `.ts` con los textos nuevos del código |
+| `make clean` | Borra lo generado |
+
+- `sudo make install` **no** ejecuta Docker como root: si no existe el `.deb`, pide ejecutar `make`
+  primero.
+- `make` necesita que el usuario esté en el grupo `docker`. Los archivos generados en `dist/`
+  quedan a nombre del usuario, no de root.
+
+### 9.2 Empaquetado Debian
+
+| Archivo | Función |
+|---|---|
+| `pyproject.toml` | Metadatos del paquete Python, punto de entrada `swl-notes = swl_notes.app:main` y datos incluidos (traducciones `.qm`) |
+| `debian/control` | Nombre, descripción, `Architecture: all`, dependencias de build y de ejecución |
+| `debian/rules` | `dh $@ --with python3 --buildsystem=pybuild`, más un paso previo que compila los `.ts` a `.qm` con `lrelease` |
+| `debian/changelog` | **Fuente única de la versión** del `.deb` (la de `pyproject.toml` se mantiene igual) |
+| `debian/copyright` | Licencia GPL-3.0-or-later en formato DEP-5 |
+| `debian/swl-notes.install`, `debian/swl-notes.manpages` | Copian el `.desktop`, el icono y la página de manual de `data/` a sus rutas |
+| `docker/build-deb.sh` | Dentro del contenedor: copia limpia del código, `dpkg-buildpackage`, `desktop-file-validate`, `lintian --fail-on error,warning` y copia del `.deb` a `dist/` |
+
+**Dependencias de ejecución** (`Depends:` en `debian/control`):
+
+- `${python3:Depends}` y `${misc:Depends}`, que calcula dh-python.
+- Explícitas, porque no se deducen solas:
+  - `python3-pyside6.qtwidgets` y `python3-pyside6.qtmultimedia`;
+  - `python3-soundfile`, `python3-numpy` y `python3-enchant`;
+  - `hunspell-es` y `hunspell-en-us`;
+  - `libhamlib-utils` (aporta `rigctld`);
+  - `qt6-translations-l10n`.
+
+**Dependencias de build** (`Build-Depends:`, instaladas en la imagen Docker): `debhelper-compat`,
+`dh-python`, `pybuild-plugin-pyproject`, `python3-setuptools`, las herramientas de Qt Linguist
+(`lrelease`), `pyside6-tools` (`lupdate`) y, para los tests, `python3-pytest`, `python3-pytest-qt`
+y las dependencias de ejecución.
+
+### 9.3 Instalación en el sistema
+
+| Ruta | Contenido |
+|---|---|
+| `/usr/bin/swl-notes` | Lanzador, generado a partir del punto de entrada de `pyproject.toml` |
+| `/usr/lib/python3/dist-packages/swl_notes/` | Código de la app y traducciones compiladas (`i18n/*.qm`) |
+| `/usr/share/applications/swl-notes.desktop` | Entrada en el menú |
+| `/usr/share/icons/hicolor/scalable/apps/swl-notes.svg` | Icono |
+| `/usr/share/man/man1/swl-notes.1.gz` | Página de manual |
+| `/usr/share/metainfo/…metainfo.xml` | Ficha para los centros de software (fase 8, cuando haya un identificador definitivo) |
+
+Las traducciones van **dentro del paquete Python** y se cargan con `importlib.resources`. Así se
+encuentran igual con la app instalada que con `make run`.
+
+### 9.4 Añadir un idioma
+
+1. Generar el `.ts` del nuevo idioma con `make i18n` (o copiar uno existente).
+2. Traducirlo con Qt Linguist (o en una plataforma como Weblate).
+3. Ejecutar `make`. La app detecta la nueva traducción y la ofrece en el selector.
+
+### 9.5 Licencia
+
+- **GPL-3.0-or-later.**
+- Archivo `LICENSE` con el texto de la GPL v3, cabecera `SPDX-License-Identifier: GPL-3.0-or-later`
+  en cada archivo fuente, `license = "GPL-3.0-or-later"` en `pyproject.toml`, y `debian/copyright`
+  en formato DEP-5.
+- Compatible con todas las dependencias: PySide6 (LGPL v3), hamlib (LGPL/GPL), libsndfile (LGPL),
+  pyenchant (LGPL) y numpy (BSD).
+
+---
+
+## 10. Riesgos técnicos
+
+| Riesgo | Cómo se valida | Plan B |
+|---|---|---|
+| El radio no informa del nivel S, o lo hace mal calibrado | *Probar conexión* con cada radio (fase 1) | Medidor desactivado; se usa SINPO |
+| El diezmado de 48 a 24 kHz introduce *aliasing* audible | Escuchar una grabación real (fase 1) | Ajustar el filtro (el audio útil está por debajo de 10 kHz) |
+| Un radio lento (FT-100D) se satura con las consultas | Medir el tiempo de respuesta (fase 1) | Intervalos configurables por radio (§7.2) |
+
+---
+
+## 11. Plan por fases
+
+Cada fase termina con algo que se puede ejecutar (`make && sudo make install` o `make run`) y con
+sus tests pasando en Docker.
+
+| Fase | Contenido | Resultado verificable |
+|---|---|---|
+| **0. Esqueleto y build** ✅ | `git init`, `LICENSE`, estructura de §7.4, `pyproject.toml`, `debian/`, Dockerfile, Makefile, `.desktop` e icono provisional | `make` genera un `.deb` que pasa `lintian`, y `sudo make install` instala una ventana vacía "SWL Notes" que aparece en el menú |
+| **1. Prototipo de riesgos** | Cliente `rigctld` (gestionado y externo): leer y enviar frecuencia, modo y nivel. Grabación FLAC a 24 kHz con reducción desde 48 kHz. Scripts de prueba en línea de comandos | Con el FT-100D y el PL-880: tiempos CAT medidos, nivel S disponible sí/no, y una grabación FLAC sin artefactos |
+| **2. Datos y reglas** | Carpeta portable, SQLite y migraciones, plan de bandas, sesiones de 30 min, sugerencias de estación, papelera | Tests de bandas, sesiones (incluida la medianoche UTC) y sugerencias |
+| **3. Ventana principal** | Tema, árbol (etiquetas, orden, menús, buscador), los tres modos, estación, modo, idioma, SINPO, comentarios con ortografía; guardar, editar y eliminar | Se puede llevar un log completo **a mano**, sin CAT ni audio |
+| **4. Widgets propios** | Display LED (clic, rueda, teclado, acarreo) y medidor S (actual, media, mínimo y pico) | Tests de acarreo y préstamo; uso con ratón y teclado |
+| **5. Configuración y CAT** | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-100D, frecuencia y modo se sincronizan en ambos sentidos |
+| **6. Adjuntos** | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
+| **7. Exportación y copia** | CSV, ADIF (`.adi` / `.adx`), Human Text, portapapeles y copia `.zip` | Los exportes de una sesión de prueba coinciden con los ejemplos de §6 |
+| **8. Idiomas y acabado** | Traducción al español, aviso de reinicio, icono definitivo, README, revisión de usabilidad | `.deb` 1.0.0 instalable, en inglés y en español |
+
+- Las **fases 0 y 1** van primero porque despejan los riesgos técnicos antes de construir la interfaz.
+- Las fases 2, 4 y 7 tienen mucha lógica pura y se cubren bien con tests.
+- La fase 1 necesita los radios **conectados a este equipo**.
+
+**Fase 0 — resultado (2026-12-10):** `make` construye `dist/swl-notes_0.1.0_all.deb` en Docker,
+con 3 tests y `lintian` sin avisos. Se comprobó en un contenedor Ubuntu 26.04 limpio que el
+paquete se instala con todas sus dependencias, arranca, carga la traducción al español y se
+desinstala. Mientras no exista el diálogo de configuración, el idioma se puede forzar con
+`SWL_NOTES_LANG=es`.
+
+---
+
+## Anexo A — Registro de decisiones
+
+Decisiones tomadas durante el diseño, en orden. La especificación anterior ya las incorpora.
+
+| # | Decisión | Dónde |
+|---|---|---|
+| 1 | App de escritorio en Python 3 + Qt 6, construida en Docker e instalada con `make && sudo make install` o `.deb` (inicialmente con CMake; ver #33) | §7.1, §9 |
+| 2 | SQLite local con adjuntos en `multimedia/`, todo en una sola carpeta portable | §8 |
+| 3 | Todo en UTC | §1, §5.3 |
+| 4 | Display LED de 7 segmentos editable con clic (mitad superior +1, inferior −1) y rueda, con acarreo | §4.5 |
+| 5 | Medidor S con barra actual y media de 60 s que se reinicia al cambiar de frecuencia | §4.6 |
+| 6 | Comentarios con ortografía ES + EN; Enter = nueva línea, Ctrl+Enter = guardar | §4.8 |
+| 7 | Imágenes adjuntas con lista, doble clic para abrir y eliminación | §4.9 |
+| 8 | Grabaciones sin pérdida (nunca MP3) a ~24 kHz, con tiempo visible y máximo configurable de 2:00 | §4.9, §7.3 |
+| 9 | Clic en el árbol: despliega o carga la escucha y sintoniza el radio con CAT; menús *Ver / Editar / Eliminar* | §4.4 |
+| 10 | Guardar desde una escucha cargada crea otra nueva, y pregunta si se reutiliza el comentario sin cambios | §4.3 |
+| 11 | Edición con botón ✎; Ctrl+Enter guarda la modificación | §4.3 |
+| 12 | Campo Estación con la más reciente a ±5 kHz, lista de anteriores y `UNID` por defecto | §4.7 |
+| 13 | Interfaz rediseñada con criterios de usabilidad | §4.1 |
+| 14 | Tiempos CAT configurables por radio | §7.2 |
+| 15 | Grabación a 24 kHz, o a 48 kHz con reducción si la tarjeta no lo admite | §7.3 |
+| 16 | Modo (AM/FM/CW/LSB/USB, manual o desde el radio) e idioma (lista editable) en cada escucha | §4.7 |
+| 17 | SINPO siempre, también con CAT | §4.6 |
+| 18 | Sesión = escuchas sin pausas de más de 30 min; puede cubrir varias bandas; se crea sola al guardar | §5.1 |
+| 19 | PySide6 como binding (el más libre y actualizado) | §7.1 |
+| 20 | Licencia GPL-3.0-or-later | §9.5 |
+| 21 | Interfaz en inglés con traducción al español, ampliable, con aviso de reinicio al cambiar | §4.12 |
+| 22 | Los desplegables de equipo se recuerdan para escuchas y sesiones siguientes | §4.2 |
+| 23 | `rigctld` propio o externo (cliente por IP:puerto), a elegir por radio | §7.2 |
+| 24 | Exportación a CSV, ADIF y Human Text | §6 |
+| 25 | Solo Ubuntu 26.04 por ahora | §3 |
+| 26 | Los archivos eliminados van a la papelera | §5.4 |
+| 27 | Árbol Año › Mes › `Session d1, 21:02z` › Banda › Frecuencia, sin nivel de día | §4.4 |
+| 28 | Lista inicial de 10 idiomas | §4.7 |
+| 29 | Formato Human Text según el ejemplo del Anexo B | §6.4 |
+| 30 | En ADIF, `CALL` = nombre de la estación | §6.3 |
+| 31 | Mockup de la interfaz aprobado | `mockup/` |
+| 32 | Tema: seguir el sistema (por defecto), claro u oscuro | §4.11 |
+| 33 | Sin CMake: `pyproject.toml` + empaquetado Debian estándar (debhelper + dh-python), manteniendo `make && sudo make install` | §9 |
+
+---
+
+## Anexo B — Ejemplo original de Human Text
+
+Ejemplo aportado como referencia del formato (puede contener errores). Las reglas de §6.4 lo
+normalizan.
+
+```
+RX session for December 10, 2026 from 0025 UTC
+
+Legend for the radios/antennas:
+
+* [RA]: Yaesu FT-991A
+* [RB]: TECSUN PL-880
+* [AA]: EFHW 40m + tuner
+* [AB]: Integrated telescopic
+
+60m
+===
+5010 - 0025z - WRMI Radio Prague, [RA] S9+30dB SINPO: 44444 Strong, no fading
+5025 - 0026z - R. Rebelde [RA] strong S9+10dB "compressed" audio but low vs the carrier level, as usual (5024.850 kHz) Music strong fading
+5050 - 0027z - WRMI [RA] S9+20dB, little fading: Wavescan program, then Shortwave radiogram
+
+49m
+===
+5850 - 0041z - WRMI? Radio Slovakia in english [RA] S9 low fading, music
+5880 - 0042z - UNID very low, sounds like arabic speech
+5990 - 0047z - CRI Spanish, [RA] S7, SAWA transmitter CUBA, muffled audio
+6185 - 0054z - R. Educación Mex. [RA] readable S7-9, mid fading, instrumental music
+
+41m
+===
+7220 - 0059z - RRI Tuning tones [RA] S9+10dB S: Readable with no problem, started English broadcasts
+7305 - 0103z - Vatican Radio, Portuguese, [RA] S9+10dB S: readable, low fading
+
+31m
+===
+9265 - 0109z WinB religious [RA] low S3-5 deep fading
+9490 - 0111z R. República Issondrum FR [RA] S9+20dB low to none fading S: good signal
+```
+
+Anotaciones sobre cada parte de una línea:
+
+```
+{freq kHz} - {hora UTC}z - {estación}, {radio si hay más de uno} {nivel} SINPO: {si se registró} {comentarios}
+```
+
+Sobre la leyenda: *"if more than one, just list the radio and the antenna if only one"*.

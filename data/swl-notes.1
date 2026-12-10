@@ -1,0 +1,26 @@
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH SWL-NOTES 1 "December 2026" "swl-notes 0.1.0" "User Commands"
+.SH NAME
+swl-notes \- shortwave listening (SWL) logbook
+.SH SYNOPSIS
+.B swl-notes
+.SH DESCRIPTION
+.B SWL Notes
+is a desktop logbook for radio listeners. It records what was heard, when
+(always in UTC) and how: station, mode, language, S-meter level and SINPO,
+with comments, FLAC recordings and images. Radios with CAT control are
+supported through hamlib (rigctld).
+.SH FILES
+.TP
+.I ~/.local/share/swl-notes/
+Portable data folder: the SQLite database and the
+.I multimedia/
+folder with recordings and images. Copying this folder preserves the whole log.
+.SH ENVIRONMENT
+.TP
+.B SWL_NOTES_LANG
+Interface language code (for example
+.BR es ).
+Temporary: it will be replaced by the setting in the configuration dialog.
+.SH LICENSE
+GPL-3.0-or-later.

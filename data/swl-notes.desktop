@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=SWL Notes
+GenericName=Shortwave Listening Log
+GenericName[es]=Registro de escuchas de onda corta
+Comment=Log your shortwave radio listening sessions
+Comment[es]=Registra tus escuchas de radio en onda corta
+Exec=swl-notes
+Icon=swl-notes
+Terminal=false
+Categories=Network;HamRadio;
+Keywords=SWL;radio;shortwave;logbook;hamlib;SINPO;
+Keywords[es]=SWL;radio;onda corta;registro;hamlib;SINPO;
+StartupWMClass=swl-notes

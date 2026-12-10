@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>SWL Notes — ventana principal (mockup)</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { width: 1480px; }
+  .window { height: 850px; }
+  .main { flex: 1; display: flex; min-height: 0; }
+  .left { width: 330px; background: #fff; border-right: 1px solid #c9ccd1; display: flex; flex-direction: column; }
+  .left .search { padding: 8px; border-bottom: 1px solid #e1e3e6; }
+  .left .search .input { width: 100%; color: #80868b; }
+  .left .tree { padding: 6px 4px; overflow: hidden; }
+  .splitter { width: 5px; background: #e3e5e8; border-right: 1px solid #c9ccd1; }
+  .right { flex: 1; display: flex; flex-direction: column; padding: 0 16px 12px; gap: 11px; min-width: 0; }
+
+  .banner { margin: 0 -16px; padding: 7px 16px; display: flex; align-items: center; gap: 10px;
+            background: #e7f6ec; border-bottom: 2px solid #2da44e; border-left: 6px solid #2da44e; }
+  .banner .mode { font-weight: 700; color: #116329; letter-spacing: .4px; }
+  .banner .sess { color: #24292f; }
+  .banner .ago { color: #57606a; }
+  .banner .grow { flex: 1; }
+
+  .setup { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .cat { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #1a7f37; font-weight: 600;
+         border: 1px solid #a6d8b5; background: #f0fbf3; border-radius: 12px; padding: 3px 10px; }
+
+  .freqrow { display: flex; gap: 14px; align-items: stretch; }
+  .recbox { display: flex; gap: 10px; }
+  .bigbtn { width: 108px; border: 1px solid #b9bdc3; border-radius: 6px; background: linear-gradient(#fff,#eceef0);
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #3c4043; }
+  .bigbtn .ico { font-size: 30px; line-height: 1; }
+  .bigbtn.rec { border-color: #d1242f; background: linear-gradient(#fff5f5,#ffe3e3); color: #a40e26; }
+  .bigbtn.rec .ico { color: #e5383b; text-shadow: 0 0 8px rgba(229,56,59,.6); }
+  .bigbtn .time { font-family: "DejaVu Sans Mono", monospace; font-weight: 700; font-size: 13px; }
+  .prog { width: 70px; height: 5px; background: #f3c4c6; border-radius: 3px; overflow: hidden; }
+  .prog i { display: block; height: 100%; width: 35%; background: #d1242f; }
+
+  .smeter { border: 1px solid #c9ccd1; border-radius: 6px; background: #fff; padding: 8px 12px 6px; }
+  .smeter .head { display: flex; justify-content: space-between; font-size: 12px; color: #4b5058; margin-bottom: 5px; }
+  .smeter .head b { color: #1f2328; }
+  .sbar { position: relative; height: 26px; background: #111; border-radius: 3px; overflow: hidden; }
+  .sbar .avg { position: absolute; left: 0; top: 0; height: 11px; width: 31.6%; background: linear-gradient(90deg,#14532d,#16a34a); }
+  .sbar .now { position: absolute; left: 0; bottom: 0; height: 13px; width: 36.8%; background: linear-gradient(90deg,#16a34a,#84cc16 70%,#facc15); box-shadow: 0 0 6px rgba(132,204,22,.6); }
+  .sbar .range { position: absolute; top: 0; bottom: 0; left: 26.3%; width: 15.8%; border-left: 2px solid rgba(255,255,255,.45); border-right: 2px solid #fbbf24; }
+  .sbar .over { position: absolute; left: 47.4%; right: 0; top: 0; bottom: 0; background: rgba(239,68,68,.10); border-left: 1px dashed rgba(239,68,68,.6); }
+  .scale { position: relative; height: 16px; font-size: 11px; color: #4b5058; font-family: "DejaVu Sans Mono", monospace; }
+  .scale span { position: absolute; transform: translateX(-50%); top: 2px; }
+  .scale span.red { color: #c2410c; }
+  .legend { display: flex; gap: 14px; font-size: 11px; color: #57606a; margin-top: 2px; }
+  .legend i { display: inline-block; width: 18px; height: 7px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+
+  .form { display: grid; grid-template-columns: 90px 1fr; gap: 8px 10px; align-items: center; }
+  .station { display: flex; gap: 8px; align-items: center; }
+  .station .combo { flex: 1; font-size: 15px; font-weight: 600; padding: 6px 10px; }
+  .hint { font-size: 11.5px; color: #57606a; }
+  .sinpo { display: inline-flex; gap: 3px; align-items: center; }
+  .sinpo .cell { width: 26px; text-align: center; border: 1px solid #b9bdc3; border-radius: 3px; background: #fff; padding: 3px 0;
+                 font-family: "DejaVu Sans Mono", monospace; font-weight: 700; }
+  .sinpo .cell.sug { color: #9aa0a6; font-style: italic; font-weight: 400; }
+  .sinpo .cap { display: flex; gap: 3px; font-size: 10px; color: #80868b; }
+  .sinpo .cap span { width: 26px; text-align: center; }
+  .info { display: inline-flex; width: 17px; height: 17px; border-radius: 50%; background: #3d8fe0; color: #fff; font-size: 11px; font-weight: 700; align-items: center; justify-content: center; }
+
+  .comments { border: 1px solid #3d8fe0; box-shadow: 0 0 0 2px rgba(61,143,224,.2); border-radius: 4px; background: #fff;
+              padding: 8px 10px; height: 150px; font-size: 13.5px; line-height: 1.5; }
+  .typo { text-decoration: underline wavy #d1242f; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .caret { display: inline-block; width: 1px; height: 16px; background: #1f2328; vertical-align: -3px; }
+
+  .att-head { display: flex; align-items: center; gap: 8px; }
+  .att-head .t { font-weight: 600; }
+  .att-head .grow { flex: 1; }
+  .attachments { display: flex; gap: 10px; border: 1px dashed #b9bdc3; border-radius: 6px; background: #fafbfc; padding: 10px; align-items: center; }
+  .card { width: 176px; border: 1px solid #c9ccd1; border-radius: 6px; background: #fff; padding: 7px; display: flex; gap: 8px; align-items: center; font-size: 12px; }
+  .card.sel { border-color: #3d8fe0; box-shadow: 0 0 0 2px rgba(61,143,224,.25); }
+  .card .thumb { width: 54px; height: 40px; border-radius: 3px; flex: none; }
+  .card .wave { background: #eef2ff; display: flex; align-items: center; justify-content: center; color: #4f46e5; font-size: 18px; }
+  .card .wf { background: linear-gradient(180deg,#08115a 0%,#0b1d8a 30%,#1d4ed8 55%,#0b1d8a 75%,#08115a 100%); position: relative; overflow: hidden; }
+  .card .wf::after { content: ""; position: absolute; left: 46%; width: 4px; top: 0; bottom: 0; background: linear-gradient(#facc15,#f97316,#facc15); opacity: .9; }
+  .card .wf::before { content: ""; position: absolute; left: 20%; width: 2px; top: 0; bottom: 0; background: #22d3ee; opacity: .7; }
+  .card .meta b { display: block; font-size: 12.5px; }
+  .card .meta span { color: #6b7280; font-size: 11px; }
+  .drop { color: #80868b; font-size: 12px; margin-left: 6px; line-height: 1.4; }
+
+  .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: auto; }
+  .actions .tbtn { padding: 7px 16px; font-size: 13.5px; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">SWL Notes<div class="dots"><span></span><span></span><span></span></div></div>
+
+  <div class="toolbar">
+    <span class="tbtn icon" title="Configuración (Ctrl+,)">⚙</span>
+    <span class="sep"></span>
+    <span class="tbtn">＋ Nueva sesión</span>
+    <span class="tbtn">⇪ Exportar…</span>
+  </div>
+
+  <div class="main">
+    <!-- LEFT: session tree -->
+    <div class="left">
+      <div class="search"><div class="input">🔍&nbsp; Buscar estación o kHz…  (Ctrl+F)</div></div>
+      <div class="tree">
+        <div class="row"><span class="tw">▾</span>2026</div>
+        <div class="row" style="padding-left:22px"><span class="tw">▸</span>Enero</div>
+        <div class="row" style="padding-left:22px"><span class="tw">▾</span>Febrero</div>
+        <div class="row" style="padding-left:38px"><span class="tw">▸</span>Sesión d1, 02:15z</div>
+        <div class="row active-session" style="padding-left:38px"><span class="tw">▾</span>Sesión d1, 21:02z <span class="badge">activa</span></div>
+        <div class="row" style="padding-left:54px"><span class="tw">▾</span>MW</div>
+        <div class="row" style="padding-left:84px">670 - Radio Progreso</div>
+        <div class="row" style="padding-left:84px">800 - TWN</div>
+        <div class="row" style="padding-left:84px">1180 - Radio Martí <span class="att">🎙 🖼</span></div>
+        <div class="row" style="padding-left:54px"><span class="tw">▾</span>49m</div>
+        <div class="row" style="padding-left:84px">5010 - WRMI Legends</div>
+        <div class="row" style="padding-left:84px">5024.8 - Radio Rebelde <span class="att">🎙</span></div>
+        <div class="row" style="padding-left:84px">5025 - UNID</div>
+        <div class="row" style="padding-left:54px"><span class="tw">▾</span>41m</div>
+        <div class="row" style="padding-left:84px">7220 - RRI</div>
+        <div class="row" style="padding-left:84px">7355 - Radio Martí</div>
+        <div class="row" style="padding-left:54px"><span class="tw">▸</span>31m</div>
+        <div class="row" style="padding-left:38px"><span class="tw">▸</span>Sesión d3, 23:40z</div>
+        <div class="row" style="padding-left:38px"><span class="tw">▸</span>Sesión d14, 00:47z</div>
+        <div class="row" style="padding-left:22px"><span class="tw">▸</span>Marzo</div>
+        <div class="row"><span class="tw">▸</span>2025</div>
+      </div>
+    </div>
+    <div class="splitter"></div>
+
+    <!-- RIGHT: listening panel -->
+    <div class="right">
+      <div class="banner">
+        <span class="mode">● NUEVA ESCUCHA</span>
+        <span class="sess">Sesión d1, 21:02z</span>
+        <span class="ago">· última escucha hace 12 min</span>
+        <span class="grow"></span>
+        <span class="tbtn disabled" title="Editar (Ctrl+E)">✎ Editar</span>
+      </div>
+
+      <div class="setup">
+        <span class="field"><label>Ubicación</label><span class="combo" style="min-width:150px">Casa — La Habana</span></span>
+        <span class="field"><label>Radio</label><span class="combo" style="min-width:140px">Yaesu FT-100D</span></span>
+        <span class="field"><label>Antena</label><span class="combo" style="min-width:120px">Hilo largo</span></span>
+        <span class="field"><label>Audio rec</label><span class="combo" style="min-width:160px">USB Audio CODEC</span></span>
+        <span class="cat"><span class="led-dot"></span>CAT conectado</span>
+      </div>
+
+      <div class="freqrow">
+        <div class="led-panel" style="flex:1">
+          <div class="led-digits" data-freq="5024800" data-h="62" data-hover="6"></div>
+          <span class="led-unit">Hz</span>
+          <div class="led-side" style="margin-left:auto">
+            <span class="chip">49m</span>
+            <span class="chip">AM</span>
+          </div>
+        </div>
+        <div class="recbox">
+          <div class="bigbtn rec"><span class="ico">⏺</span><span class="time">0:42 / 2:00</span><span class="prog"><i></i></span><span>Detener</span></div>
+          <div class="bigbtn"><span class="ico">▶</span><span>Reproducir</span><span class="hint">#1 · 0:42</span></div>
+        </div>
+      </div>
+
+      <div class="smeter">
+        <div class="head"><span>Señal</span><span>actual <b>S7</b> · media 60 s <b>S6</b> · mín <b>S5</b> · pico <b>S8</b></span></div>
+        <div class="sbar"><div class="over"></div><div class="avg"></div><div class="now"></div><div class="range"></div></div>
+        <div class="scale">
+          <span style="left:5.3%">1</span><span style="left:15.8%">3</span><span style="left:26.3%">5</span><span style="left:36.8%">7</span><span style="left:47.4%">9</span>
+          <span class="red" style="left:56.1%">+10</span><span class="red" style="left:64.9%">+20</span><span class="red" style="left:82.5%">+40</span><span class="red" style="left:98%">+60</span>
+        </div>
+        <div class="legend">
+          <span><i style="background:linear-gradient(90deg,#16a34a,#84cc16)"></i>actual</span>
+          <span><i style="background:#15803d"></i>media 60 s (se reinicia al cambiar de frecuencia)</span>
+          <span><i style="background:none;border-left:2px solid #ccc;border-right:2px solid #fbbf24;height:9px"></i>mín–pico</span>
+        </div>
+      </div>
+
+      <div class="form">
+        <span class="lbl">Estación</span>
+        <div class="station">
+          <span class="combo">Radio Rebelde</span>
+          <span class="hint">3 anteriores a ±5 kHz · la más reciente: 2026-01-28</span>
+        </div>
+
+        <span class="lbl">Modo · Idioma</span>
+        <div style="display:flex; gap:18px; align-items:center">
+          <span class="combo" style="min-width:80px">AM</span>
+          <span class="combo" style="min-width:170px">Español</span>
+          <span class="lbl" style="margin-left:14px">SINPO</span>
+          <span class="sinpo">
+            <span>
+              <span style="display:flex;gap:3px"><span class="cell sug">3</span><span class="cell">4</span><span class="cell">3</span><span class="cell">4</span><span class="cell">4</span></span>
+              <span class="cap"><span>S</span><span>I</span><span>N</span><span>P</span><span>O</span></span>
+            </span>
+          </span>
+          <span class="info" title="SINPO">i</span>
+          <span class="hint">S sugerido por el medidor</span>
+        </div>
+
+        <span class="lbl" style="align-self:start;padding-top:8px">Comentarios</span>
+        <div class="comments">
+          Noticiero nacional, QSB lento con <span class="typo">fadding</span> profundo cada ~20 s.<br>
+          QRM de estación vecina en 5025, audio "comprimido" pero bajo frente a la portadora.<span class="caret"></span>
+        </div>
+      </div>
+
+      <div class="att-head">
+        <span class="t">Adjuntos (3)</span>
+        <span class="grow"></span>
+        <span class="tbtn">🎙 Grabar <span class="hint">Ctrl+R</span></span>
+        <span class="tbtn">📷 Imagen <span class="hint">Ctrl+I</span></span>
+      </div>
+      <div class="attachments">
+        <div class="card sel"><div class="thumb wave">〰</div><div class="meta"><b>Grabación #1</b><span>0:42 · 21:41z · FLAC</span></div></div>
+        <div class="card"><div class="thumb wave">〰</div><div class="meta"><b>Grabación #2</b><span>1:58 · 21:44z · FLAC</span></div></div>
+        <div class="card"><div class="thumb wf"></div><div class="meta"><b>waterfall.png</b><span>21:45z · 1280×720</span></div></div>
+        <div class="drop">Doble clic: abrir · Supr: eliminar<br>Arrastra o pega (Ctrl+V) imágenes aquí</div>
+      </div>
+
+      <div class="actions">
+        <span class="tbtn">Descartar</span>
+        <span class="tbtn primary">💾 Guardar <kbd>Ctrl+Enter</kbd></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span class="ok">✓ Guardado · 5010 kHz · 49m</span>
+    <span class="grow"></span>
+    <span><span class="led-dot"></span>FT-100D · rigctld gestionado · /dev/ttyUSB0</span>
+    <span>⏱ <b>21:47:12 UTC</b></span>
+  </div>
+</div>
+<script src="seg7.js"></script>
+</body>
+</html>

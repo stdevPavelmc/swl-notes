@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>SWL Notes — Exportar (mockup)</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { width: 1120px; }
+  .window { height: 700px; }
+  .body { flex: 1; display: flex; background: #fff; min-height: 0; }
+  .opts { width: 430px; padding: 16px 18px; border-right: 1px solid #d8dbdf; display: flex; flex-direction: column; gap: 14px; }
+  .sec .h { font-weight: 600; margin-bottom: 7px; }
+  .radio { display: flex; align-items: center; gap: 7px; margin: 5px 0; }
+  .radio i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #8a9098; background: #fff; display: inline-block; position: relative; flex: none; }
+  .radio.on i::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #2a74c4; }
+  .chk { display: flex; align-items: center; gap: 7px; margin: 5px 0; }
+  .chk i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #8a9098; background: #fff; display: inline-flex; font-size: 11px; font-style: normal; align-items: center; justify-content: center; flex: none; }
+  .chk.on i { background: #2a74c4; border-color: #2165ad; color: #fff; }
+  .seg { display: inline-flex; border: 1px solid #b9bdc3; border-radius: 5px; overflow: hidden; }
+  .seg span { padding: 6px 16px; background: #fff; border-right: 1px solid #d0d4d9; }
+  .seg span:last-child { border-right: none; }
+  .seg span.on { background: #2a74c4; color: #fff; font-weight: 600; }
+  .count { background: #f3f8fe; border: 1px solid #c7dcf3; border-radius: 5px; padding: 7px 10px; color: #1e4e8c; }
+  .preview { flex: 1; display: flex; flex-direction: column; padding: 16px 18px; gap: 8px; min-width: 0; }
+  .preview .h { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  pre { flex: 1; margin: 0; background: #fbfbfc; border: 1px solid #d0d4d9; border-radius: 5px; padding: 10px 12px;
+        font-family: "DejaVu Sans Mono", monospace; font-size: 11.6px; line-height: 1.5; overflow: hidden; color: #24292f; white-space: pre; }
+  .dest { display: flex; gap: 8px; align-items: center; }
+  .dest .input { flex: 1; }
+  .footer { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; background: #eff0f1; border-top: 1px solid #c9ccd1; }
+  .footer .r { display: flex; gap: 10px; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">Exportar — SWL Notes<div class="dots"><span></span><span></span><span></span></div></div>
+  <div class="body">
+    <div class="opts">
+      <div class="sec">
+        <div class="h">Qué exportar</div>
+        <label class="radio"><i></i>Todo el log</label>
+        <label class="radio"><i></i>Año <span class="combo" style="min-width:80px;margin-left:6px">2026</span></label>
+        <label class="radio"><i></i>Mes <span class="combo" style="min-width:120px;margin-left:6px">Febrero 2026</span></label>
+        <label class="radio on"><i></i>Sesión seleccionada: <b>&nbsp;d1, 21:02z</b></label>
+        <label class="radio"><i></i>Rango UTC <span class="input" style="margin-left:6px">2026-02-01</span> → <span class="input">2026-02-07</span></label>
+        <label class="chk"><i></i>Solo lo que coincide con el buscador del árbol</label>
+      </div>
+      <div class="sec">
+        <div class="h">Formato</div>
+        <span class="seg"><span>CSV</span><span>ADIF</span><span class="on">Human Text</span></span>
+      </div>
+      <div class="sec">
+        <div class="h">Opciones de Human Text</div>
+        <label class="chk"><span class="lbl" style="width:120px">Idioma del texto</span><span class="combo" style="min-width:110px">English</span></label>
+        <label class="chk"><i></i>Frecuencia nominal (redondear kHz y añadir la exacta)</label>
+        <label class="chk"><i></i>Incluir adjuntos en cada línea</label>
+        <label class="chk"><i></i>Incluir archivos adjuntos (genera .zip)</label>
+      </div>
+      <div class="count">📋 <b>9 escuchas</b> · 1 sesión · 4 bandas · 2 radios · 2 antenas</div>
+      <div class="sec">
+        <div class="h">Destino</div>
+        <div class="dest"><span class="input">~/swl-notes_2026-02-01_2102z.txt</span><span class="tbtn">📁</span></div>
+      </div>
+    </div>
+    <div class="preview">
+      <div class="h"><span>Vista previa</span><span class="lbl">se actualiza al cambiar opciones</span></div>
+<pre>RX session for February 1, 2026 from 2102 UTC
+
+Legend for the radios/antennas:
+
+* [RA]: Yaesu FT-100D
+* [RB]: TECSUN PL-880
+* [AA]: Hilo largo
+* [AB]: Telescópica integrada
+
+MW
+==
+670 - 2104z - Radio Progreso, Español [RA/AA] S9+10dB SINPO: 54444 Música cubana
+800 - 2106z - TWN, English [RA/AA] S7 Programa religioso
+1180 - 2108z - Radio Martí, Español [RA/AA] S9+30dB Noticias, sin fading
+
+49m
+===
+5010 - 2113z - WRMI Legends, English [RA/AA] S9+10dB SINPO: 44344 Wavescan program
+5024.8 - 2118z - Radio Rebelde, Español [RB/AB] S7-9 SINPO: 34344 Noticiero
+5025 - 2121z - UNID [RA/AA] S3 sounds like arabic speech
+
+41m
+===
+7220 - 2130z - RRI, English [RA/AA] S9+10dB Tuning tones, then English broadcast
+7355 - 2133z - Radio Martí, Español [RA/AA] S9+30dB Very strong, music
+
+31m
+===
+9490 - 2141z - R. República, French [RA/AA] S9+20dB good signal</pre>
+    </div>
+  </div>
+  <div class="footer">
+    <span class="tbtn">⧉ Copiar al portapapeles</span>
+    <span class="r"><span class="tbtn">Cancelar</span><span class="tbtn primary">⇪ Exportar</span></span>
+  </div>
+</div>
+</body>
+</html>
