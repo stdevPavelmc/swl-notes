@@ -107,6 +107,7 @@ class ListeningPanel(QWidget):
     frequencyChanged = Signal(int)
     autoFillDue = Signal(int)  # frequency (Hz) settled ~400 ms
     candidateAccepted = Signal(object)  # StationCandidate
+    stationFocused = Signal()
     saveRequested = Signal()
     discardRequested = Signal()
     editRequested = Signal()
@@ -249,6 +250,8 @@ class ListeningPanel(QWidget):
         self.auto_timer.timeout.connect(lambda: self.autoFillDue.emit(self.freq.frequency_hz()))
         self.freq.frequencyChanged.connect(self._on_frequency)
         self.station.candidateAccepted.connect(self.candidateAccepted)
+        self.station.eibiAccepted.connect(self.apply_eibi)
+        self.station.focused.connect(self.stationFocused)
         self.modulation.currentTextChanged.connect(lambda t: self.mode_badge.setText(t.strip()))
         self.modulation.activated.connect(lambda _i: self.modeChosen.emit(self.modulation.value()))
         self.modulation.lineEdit().editingFinished.connect(self._mode_typed)
@@ -446,6 +449,18 @@ class ListeningPanel(QWidget):
                 self.language.set_value(cand.language)
         finally:
             self._loading = False
+
+    def apply_eibi(self, item) -> None:
+        """An EiBi station chosen: suggest its language and (when EiBi says) its mode, if untouched."""
+        self._loading = True
+        try:
+            if not self.language.touched and item.language:
+                self.language.set_value(item.language)
+            if not self.modulation.touched and item.mode:
+                self.modulation.set_value(item.mode)
+        finally:
+            self._loading = False
+        self._mark_dirty()
 
     def suggest_mode(self, mode: str | None) -> None:
         """Without CAT: last mode used in the band, unless the user already chose one."""

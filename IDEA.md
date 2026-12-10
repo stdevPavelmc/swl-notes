@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 7 terminadas**: configuración, CAT en vivo, adjuntos y exportación (CSV, ADIF, Human Text) con copia de seguridad. |
-| **Versión del documento** | 21 (2026-12-10) |
-| **Siguiente paso** | Fase 8 del plan (§11): horarios EiBi |
+| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 8 terminadas**: configuración, CAT en vivo, adjuntos, exportación con copia de seguridad y horarios EiBi. |
+| **Versión del documento** | 22 (2026-12-10) |
+| **Siguiente paso** | Fase 9 del plan (§11): idiomas y acabado |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
 Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
@@ -294,11 +294,12 @@ Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
 - La tolerancia (±5 kHz) se configura en ⚙ → General.
 
 **Emisoras según EiBi** (§5.5) — al poner el cursor en *Estación* (clic o Tab), si la lista EiBi tiene
-emisoras **en el aire** en esa frecuencia, fecha y hora UTC, el desplegable se abre solo y las
-muestra en un grupo propio, debajo de las del log:
+emisoras **en el aire** en esa frecuencia, fecha y hora UTC, el desplegable se abre solo (si el
+campo está vacío o con el valor automático; nunca tapa lo que escribió el usuario) y las muestra en
+un grupo propio, debajo de las del log:
 
 ```
-  Del log
+  De tu log
     Radio Rebelde — 5024.8 kHz — 2026-01-28
   EiBi B26 · 5025 kHz · 21:41z
     Radio Rebelde · Español · Car · 0000–2400 · CUB · irregular
@@ -315,7 +316,8 @@ muestra en un grupo propio, debajo de las del log:
   `-CW` → CW). Todo sigue siendo editable.
 - La hora que se usa es la **actual** en *Nueva escucha* y la **de la escucha** en *Viendo* y
   *Editando*, con la lista de su temporada si está en la carpeta.
-- Si se escribe en el campo, las sugerencias de ambos grupos se filtran por el texto.
+- El tooltip de cada línea da los nombres completos: idioma, zona de destino, país, código del
+  transmisor y la última escucha conocida (`[1026]` → *Último reporte: 10/26*).
 - No cambia el relleno automático: sigue siendo la estación del log a ±5 kHz o `UNID`. EiBi solo
   propone; nunca escribe en el campo sin un clic del usuario.
 - Sin lista EiBi (nunca descargada y sin red), el grupo simplemente no aparece.
@@ -563,7 +565,9 @@ retrasarla):
 - Los archivos se guardan **tal cual** (Latin-1, CRLF) en `eibi/` dentro de la carpeta de datos
   (§8.1), junto con `README.TXT` (de donde salen los nombres de los códigos de idioma). Se
   conservan las temporadas anteriores para consultar escuchas antiguas; ocupan ~0,5 MB cada una.
-- La lista se lee en un hilo aparte y se indexa en memoria por frecuencia (~9 000 líneas).
+  El `ETag`, el `Last-Modified` y la hora de la última comprobación van en `eibi/state.json`.
+- La descarga corre en un hilo aparte; la lista se lee al usarla por primera vez (~9 000 líneas,
+  unos 20 ms) y se indexa en memoria por kHz.
 
 **Coincidencia** de una entrada con una frecuencia y un instante UTC:
 
@@ -991,7 +995,7 @@ sus tests pasando en Docker.
 | **5. Configuración y CAT** ✅ | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-991A, frecuencia y modo se sincronizan en ambos sentidos |
 | **6. Adjuntos** ✅ | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
 | **7. Exportación y copia** ✅ | CSV, ADIF (`.adi` / `.adx`), Human Text, portapapeles y copia `.zip` | Los exportes de una sesión de prueba coinciden con los ejemplos de §6 |
-| **8. Horarios EiBi** | Temporadas A/B, descarga en segundo plano con transición, lector y búsqueda, grupo EiBi en *Estación*, opciones en ⚙ → General | Con la B26, a 5025 kHz y a la hora correcta aparece Radio Rebelde; sin red se usa la lista guardada |
+| **8. Horarios EiBi** ✅ | Temporadas A/B, descarga en segundo plano con transición, lector y búsqueda, grupo EiBi en *Estación*, opciones en ⚙ → General | Con la B26, a 5025 kHz y a la hora correcta aparece Radio Rebelde; sin red se usa la lista guardada |
 | **9. Idiomas y acabado** | Traducción al español, aviso de reinicio, icono definitivo, README, revisión de usabilidad | `.deb` 1.0.0 instalable, en inglés y en español |
 
 - Las **fases 0 y 1** van primero porque despejan los riesgos técnicos antes de construir la interfaz.
@@ -1184,6 +1188,24 @@ y con eso salieron limpias 10 de 10.
   *60m* (4750–5060 kHz); los ejemplos de §6 quedan corregidos.
 - 276 tests (15 nuevos de exportación), también en el build de Docker.
 
+**Fase 8 — resultado (2026-12-10):** `eibi/` (`season`, `schedule`, `codes`, `updater`) y `ui/eibi.py`.
+- **Temporadas** A/B por fecha UTC (último domingo de marzo y de octubre): hoy, B26 (25-10-2026 →
+  28-03-2027).
+- **Descarga**: a los 3 s del arranque, en un hilo, como máximo una vez al día, con peticiones
+  condicionales; si la temporada nueva aún no está (404) se usa la anterior; un archivo que no
+  parece EiBi (cabecera, líneas rotas) no sustituye al bueno; sin red no se marca como comprobado y
+  se reintenta en el siguiente arranque. También baja `README.TXT` para los nombres de los códigos.
+- **Lectura y búsqueda** según §5.5: días (rangos con vuelta, listas, dígitos, fechas, *n-ésimo
+  día*), cruce de medianoche (después de las 00:00 cuenta el día anterior), persistencia 8 y 6.
+  Probado con la B26 real: a 5025 kHz sale Radio Rebelde (irregular); a 6000 kHz a las 00:30z de
+  un jueves, Radio Habana Cuba (*Mar–Vie*) y China National Radio 1.
+- **Estación**: grupo *EiBi B26 · 6000 kHz · 00:30z* bajo *De tu log*, abierto al entrar con clic
+  o Tab. Elegir una línea pone la estación y sugiere el idioma (y el modo si EiBi lo indica).
+- **⚙ → General**: *Horarios EiBi* con *Descargar automáticamente*, estado
+  (`B26 · descargada 2026-12-05 · 8 869 entradas`, última comprobación) y *Actualizar ahora*.
+- Los tests nunca usan la red: el servidor se simula y la descarga real queda desactivada en ellos.
+- 305 tests (29 nuevos de EiBi), también en el build de Docker.
+
 ---
 
 ## Anexo A — Registro de decisiones
@@ -1241,6 +1263,8 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 47 | Coincidencia EiBi a ±1 kHz (frecuencia nominal), con la hora actual en *Nueva escucha* y la de la escucha al verla o editarla | §4.7, §5.5 |
 | 48 | La provincia del perfil va en `APP_SWLNOTES_PROVINCE` (no en `MY_STATE`, que en ADIF es un código); el CSV nombra los adjuntos por su archivo, o por su ruta dentro del `.zip` | §6.2, §6.3 |
 | 49 | La copia de seguridad usa la API de *backup* de SQLite y omite `multimedia/.pending/` | §8.1 |
+| 50 | El desplegable EiBi se abre solo con el campo vacío o automático, y no filtra por lo escrito | §4.7 |
+| 51 | Estado de la descarga EiBi (`ETag`, última comprobación) en `eibi/state.json`, no en la base de datos, para que viaje con los archivos | §5.5 |
 
 ---
 

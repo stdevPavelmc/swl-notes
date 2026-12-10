@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, Qt, QTimer, QUrl
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QLocale, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QCloseEvent, QDesktopServices, QImage, QKeySequence, QShortcut
 from PySide6.QtMultimedia import QMediaDevices
 from PySide6.QtWidgets import (
@@ -42,6 +42,8 @@ from swl_notes.ui.settings.dialog import SettingsDialog, SettingsResult, suggest
 from swl_notes.ui.settings.wizard import FirstRunWizard, needs_first_run
 from swl_notes.ui.listening_panel import EDITING, NEW, VIEWING, ListeningPanel
 from swl_notes.ui.session_tree import BAND, LISTENING, MONTH, SESSION, YEAR, NodeKey, SessionTree
+from swl_notes.ui.eibi import AUTO_SETTING as EIBI_AUTO
+from swl_notes.ui.eibi import EibiService, eibi_items
 from swl_notes.ui.export_dialog import ExportDialog, ExportResult, scope_for_key
 from swl_notes.ui.spell import SpellChecker
 from swl_notes.ui.widgets.attachments import file_urls, has_attachable, mmss
@@ -51,12 +53,14 @@ STATUS_TIMEOUT_MS = 8000
 
 class MainWindow(QMainWindow):
     def __init__(self, store: Store, data_dir: Path, language: str = "en", clock=utc_now,
-                 languages: list[str] | None = None, cat: CatController | None = None) -> None:
+                 languages: list[str] | None = None, cat: CatController | None = None,
+                 eibi: EibiService | None = None) -> None:
         super().__init__()
         self.store = store
         self.language = language
         self.languages = languages or ["en", "es"]  # interface languages offered in ⚙
         self.cat = cat if cat is not None else CatController(self)
+        self.eibi = eibi if eibi is not None else EibiService(Path(data_dir), parent=self)
         self.cat_radio_id: int | None = None
         self.cat_radio_name = ""
         self.data_dir = Path(data_dir)
@@ -101,6 +105,11 @@ class MainWindow(QMainWindow):
         self._refresh_audio_inputs()
         self._recover_pending()
         self._update_transport()
+        self.eibi.updated.connect(self._eibi_updated)
+        self.eibi_timer = QTimer(self, singleShot=True, interval=3000,
+                                 timeout=lambda: self.eibi.start_update(self.now()))
+        if self.store.get_setting(EIBI_AUTO, "1") != "0":
+            self.eibi_timer.start()  # after the window is up, never delaying it
 
     # -- construction ---------------------------------------------------------------
     def _build_toolbar(self) -> None:
@@ -183,6 +192,7 @@ class MainWindow(QMainWindow):
         self.panel.changed.connect(self._refresh_strip)
         self.panel.autoFillDue.connect(self._auto_fill)
         self.panel.candidateAccepted.connect(self.panel.apply_candidate)
+        self.panel.stationFocused.connect(self.refresh_eibi)
         self.panel.equipmentChanged.connect(self._remember_equipment)
         self.tree.viewRequested.connect(self.view_listening)
         self.tree.editRequested.connect(self.edit_listening)
@@ -319,6 +329,7 @@ class MainWindow(QMainWindow):
         self.panel.set_mode(VIEWING)
         self.panel.load(lst, **self._names_for(lst))
         self._load_attachments(lst.id)
+        self.refresh_eibi()
         self._tune_to(lst)
         self._refresh_strip()
         self.tree.select_listening(listening_id)
@@ -334,6 +345,7 @@ class MainWindow(QMainWindow):
                 return False
             self.panel.load(lst, **self._names_for(lst))
             self._load_attachments(lst.id)
+            self.refresh_eibi()
             self._tune_to(lst)
         self.panel.set_mode(EDITING)
         self.panel.dirty = False
@@ -398,6 +410,7 @@ class MainWindow(QMainWindow):
         else:
             self.panel.station_hint.setText(self.tr("none within ±{tol} kHz").format(tol=tol))
         self.panel.suggest_mode(self.suggestions.mode_for(freq_hz))
+        self.refresh_eibi()
 
     # -- save -------------------------------------------------------------------------
     def _ask(self, text: str, accept_text: str, cancel_default: bool = True) -> bool:
@@ -833,6 +846,25 @@ class MainWindow(QMainWindow):
         self._load_attachments(entry.attachment.listening_id)
         self.reload_tree()
 
+    # -- EiBi (IDEA.md §5.5) ----------------------------------------------------------
+    def refresh_eibi(self) -> None:
+        """EiBi stations on the air at the panel's frequency: now, or at the listening's time."""
+        panel = self.panel
+        freq = panel.freq.frequency_hz()
+        when = panel.source.created_utc if panel.mode != NEW and panel.source else self.now()
+        schedule, matches = self.eibi.matches(freq, when)
+        if not matches:
+            panel.station.set_eibi([])
+            return
+        header = self.tr("EiBi {season} · {khz} kHz · {time}").format(
+            season=schedule.season_code, khz=format_khz(freq), time=hhmm_z(when))
+        panel.station.set_eibi(eibi_items(matches, self.eibi.codes, QLocale(self.language)), header)
+
+    def _eibi_updated(self, result) -> None:
+        if result.changed and result.season is not None:
+            self.notify(self.tr("EiBi {season} schedule updated").format(season=result.season.code))
+            self.refresh_eibi()
+
     # -- export (IDEA.md §6) ----------------------------------------------------------
     def export_scope(self, key=None) -> Scope:
         """The tree node's scope; a listening (or nothing) → its session, else the latest one."""
@@ -948,7 +980,7 @@ class MainWindow(QMainWindow):
         # The settings test may need the serial port: release it while the dialog is open.
         self.cat.stop()
         self.cat_radio_id = None
-        dialog = SettingsDialog(self.store, self.data_dir, self.languages, default_languages(), self)
+        dialog = SettingsDialog(self.store, self.data_dir, self.languages, default_languages(), self, eibi=self.eibi)
         if tab is not None:
             dialog.tabs.setCurrentIndex(tab)
         results: list[SettingsResult] = []
@@ -1006,7 +1038,7 @@ class MainWindow(QMainWindow):
         if getattr(self, "_shut_down", False):
             return
         self._shut_down = True
-        for timer in (self.minute_timer, self.clock_timer, self.panel.auto_timer):
+        for timer in (self.minute_timer, self.clock_timer, self.panel.auto_timer, self.eibi_timer):
             timer.stop()
         if self.recorder.recording:
             self.recorder.stop()  # kept in multimedia/.pending, offered again next time

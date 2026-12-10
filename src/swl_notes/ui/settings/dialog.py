@@ -421,9 +421,52 @@ class GeneralTab(QWidget):
         form.addRow(self.tr("Data folder"), folder)
         form.addRow("", folder_note)
         form.addRow("", self.backup)
+        # EiBi schedules (IDEA.md §5.5)
+        self.eibi_auto = QCheckBox(self.tr("Download automatically"))
+        self.eibi_auto.setToolTip(self.tr(
+            "At start, at most once a day, the season's list is fetched from eibispace.de "
+            "(a plain download; nothing about you is sent)."))
+        self.eibi_status = QLabel()
+        self.eibi_status.setWordWrap(True)
+        self.eibi_status.setEnabled(False)
+        self.eibi_update = QPushButton(self.tr("Update now"))
+        self.eibi_update.clicked.connect(self._eibi_update_now)
+        eibi_row = QHBoxLayout()
+        eibi_row.addWidget(self.eibi_auto)
+        eibi_row.addStretch(1)
+        eibi_row.addWidget(self.eibi_update)
+        form.addRow(self.tr("EiBi schedules"), eibi_row)
+        form.addRow("", self.eibi_status)
+        self.eibi = None
         self.theme.currentIndexChanged.connect(lambda: theme.apply_theme(self.theme.currentData()))
 
+    def set_eibi(self, service) -> None:
+        self.eibi = service
+        self.eibi_update.setEnabled(service is not None)
+        if service is not None:
+            service.updated.connect(self._eibi_done)
+            service.busyChanged.connect(lambda busy: self.eibi_update.setEnabled(not busy))
+        self._show_eibi_status()
+
+    def _show_eibi_status(self) -> None:
+        self.eibi_status.setText(self.eibi.status() if self.eibi else "")
+
+    def _eibi_update_now(self) -> None:
+        from datetime import UTC, datetime
+
+        self.eibi_status.setText(self.tr("Checking eibispace.de…"))
+        self.eibi.start_update(datetime.now(UTC), force=True)
+
+    def _eibi_done(self, result) -> None:
+        self._show_eibi_status()
+        if result.error:
+            self.eibi_status.setText(self.eibi_status.text() + "\n" + self.tr("Could not update: {error}").format(
+                error=result.error))
+        elif result.checked and not result.changed:
+            self.eibi_status.setText(self.eibi_status.text() + "\n" + self.tr("Already up to date."))
+
     def load(self, store: Store) -> None:
+        self.eibi_auto.setChecked(store.get_setting("eibi_auto", "1") != "0")
         self.theme.blockSignals(True)
         self.theme.setCurrentIndex(max(0, self.theme.findData(store.get_setting("theme", theme.THEME_SYSTEM))))
         self.theme.blockSignals(False)
@@ -432,6 +475,7 @@ class GeneralTab(QWidget):
         self.languages.setPlainText("\n".join(suggested_languages(store, self.default_languages)))
 
     def save(self, store: Store) -> None:
+        store.set_setting("eibi_auto", "1" if self.eibi_auto.isChecked() else "0")
         store.set_setting("theme", self.theme.currentData())
         store.set_setting("station_tolerance_khz", str(self.tolerance.value()))
         store.set_setting("session_gap_minutes", str(self.gap.value()))
@@ -457,9 +501,10 @@ class SettingsDialog(QDialog):
     TAB_LISTENER, TAB_LOCATIONS, TAB_RADIOS, TAB_ANTENNAS, TAB_AUDIO, TAB_GENERAL = range(6)
 
     def __init__(self, store: Store, data_dir: Path, languages: list[str], default_languages: tuple[str, ...],
-                 parent=None) -> None:
+                 parent=None, eibi=None) -> None:
         super().__init__(parent)
         self.store = store
+        self.eibi = eibi
         self.setWindowTitle(self.tr("Settings — SWL Notes"))
         self.resize(1000, 720)
         self.initial_theme = store.get_setting("theme", theme.THEME_SYSTEM)
@@ -472,6 +517,7 @@ class SettingsDialog(QDialog):
         self.audio = AudioTab()
         self.general = GeneralTab(data_dir, default_languages)
         self.general.backup.clicked.connect(lambda: self.back_up(data_dir))
+        self.general.set_eibi(eibi)
         listener_page = QWidget()
         lp = QVBoxLayout(listener_page)
         lp.addWidget(self.listener)

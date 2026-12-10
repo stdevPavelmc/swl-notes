@@ -47,6 +47,11 @@ class StationField(QComboBox):
     """
 
     candidateAccepted = Signal(object)  # StationCandidate
+    eibiAccepted = Signal(object)  # ui.eibi.EibiItem
+    focused = Signal()  # the cursor entered the field: time to refresh the EiBi group
+
+    POPUP_REASONS = (Qt.FocusReason.MouseFocusReason, Qt.FocusReason.TabFocusReason,
+                     Qt.FocusReason.BacktabFocusReason, Qt.FocusReason.ShortcutFocusReason)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -55,6 +60,9 @@ class StationField(QComboBox):
         self.setMinimumWidth(320)
         self._auto = False
         self._candidates: list[StationCandidate] = []
+        self._eibi: list = []  # EibiItem
+        self._eibi_header = ""
+        self._rows: list[tuple[str, object]] = []  # ("log", cand) / ("eibi", item) / ("head", None)
         self._filling = False
         self.lineEdit().textEdited.connect(self._user_edited)
         self.activated.connect(self._on_activated)
@@ -101,26 +109,73 @@ class StationField(QComboBox):
 
     # -- previous stations ------------------------------------------------------
     def set_candidates(self, candidates: list[StationCandidate]) -> None:
+        self._candidates = list(candidates)
+        self._rebuild()
+
+    def set_eibi(self, items: list, header: str = "") -> None:
+        """EiBi stations on the air (IDEA.md §4.7), shown in their own group below the log's."""
+        self._eibi = list(items)
+        self._eibi_header = header
+        self._rebuild()
+
+    @property
+    def eibi_items(self) -> list:
+        return list(self._eibi)
+
+    def _add_header(self, text: str) -> None:
+        self.addItem(text)
+        item = self.model().item(self.count() - 1)
+        item.setFlags(Qt.ItemFlag.NoItemFlags)
+        font = item.font()
+        font.setBold(True)
+        item.setFont(font)
+        self._rows.append(("head", None))
+
+    def _rebuild(self) -> None:
         current = self.text()
         was_auto = self._auto
-        self._candidates = list(candidates)
         self.blockSignals(True)
         self.clear()
-        for c in candidates:
+        self._rows = []
+        if self._candidates and self._eibi:
+            self._add_header(self.tr("From your log"))
+        for c in self._candidates:
             self.addItem(
                 self.tr("{station} — {khz} kHz — {date}").format(
                     station=c.station, khz=format_khz(c.freq_hz), date=c.last_utc.strftime("%Y-%m-%d")
                 )
             )
+            self._rows.append(("log", c))
+        if self._eibi:
+            self._add_header(self._eibi_header or "EiBi")
+            for e in self._eibi:
+                self.addItem(e.text)
+                index = self.count() - 1
+                self.setItemData(index, e.tooltip, Qt.ItemDataRole.ToolTipRole)
+                if not e.certain:
+                    self.setItemData(index, self.palette().placeholderText(), Qt.ItemDataRole.ForegroundRole)
+                self._rows.append(("eibi", e))
         self.setCurrentIndex(-1)
         self.blockSignals(False)
         self._set_text(current, auto=was_auto)
 
     def _on_activated(self, index: int) -> None:
-        if 0 <= index < len(self._candidates):
-            cand = self._candidates[index]
-            self._set_text(cand.station, auto=False)
-            self.candidateAccepted.emit(cand)
+        if not 0 <= index < len(self._rows):
+            return
+        kind, value = self._rows[index]
+        if kind == "log":
+            self._set_text(value.station, auto=False)
+            self.candidateAccepted.emit(value)
+        elif kind == "eibi":
+            self._set_text(value.station, auto=False)
+            self.eibiAccepted.emit(value)
+
+    def focusInEvent(self, event) -> None:  # noqa: N802
+        super().focusInEvent(event)
+        if event.reason() in self.POPUP_REASONS:
+            self.focused.emit()  # the window refreshes the EiBi group for the current time
+            if self._eibi and (self._auto or not self.text().strip()):
+                QTimer.singleShot(0, self.showPopup)
 
 
 class EditableCombo(QComboBox):
