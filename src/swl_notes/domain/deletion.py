@@ -22,6 +22,7 @@ class DeletionPlan:
     attachment_ids: list[int] = field(default_factory=list)
     recordings: list[str] = field(default_factory=list)  # relative paths
     images: list[str] = field(default_factory=list)
+    files: list[str] = field(default_factory=list)  # other attached documents
 
     @property
     def empty(self) -> bool:
@@ -33,6 +34,7 @@ class DeletionPlan:
             "listenings": len(self.listening_ids),
             "recordings": len(self.recordings),
             "images": len(self.images),
+            "files": len(self.files),
         }
 
 
@@ -82,7 +84,8 @@ class DeletionService:
     @staticmethod
     def _add_attachment(plan: DeletionPlan, row) -> None:
         plan.attachment_ids.append(row["id"])
-        (plan.recordings if row["kind"] == "audio" else plan.images).append(row["rel_path"])
+        target = {"audio": plan.recordings, "image": plan.images}.get(row["kind"], plan.files)
+        target.append(row["rel_path"])
 
     def plan_year(self, year: int) -> DeletionPlan:
         return self._plan(
@@ -124,7 +127,7 @@ class DeletionService:
                     conn.execute(f"DELETE FROM {table} WHERE id IN ({marks})", ids)
         # Files go after the commit: a failed trash never leaves rows pointing at missing files.
         not_trashed = []
-        for rel in plan.recordings + plan.images:
+        for rel in plan.recordings + plan.images + plan.files:
             path = self.data_dir / rel
             if not path.exists():
                 continue

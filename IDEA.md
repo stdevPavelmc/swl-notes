@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 5 terminadas**: configuración completa, asistente de primer arranque y CAT en vivo (sin adjuntos ni exportación todavía). |
-| **Versión del documento** | 18 (2026-12-10) |
-| **Siguiente paso** | Fase 6 del plan (§11): adjuntos (grabación e imágenes) |
+| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 6 terminadas**: configuración, CAT en vivo y adjuntos (grabaciones e imágenes); falta la exportación. |
+| **Versión del documento** | 20 (2026-12-10) |
+| **Siguiente paso** | Fase 7 del plan (§11): exportación y copia |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
 Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
@@ -63,6 +63,7 @@ Principios que guían el diseño:
 | **SINPO** | Valoración subjetiva de 5 dígitos (1–5): **S**eñal, **I**nterferencia, ruido (**N**oise), **P**ropagación, calidad general (**O**verall). |
 | **UNID** | Estación no identificada (*unidentified*). |
 | **ADIF** | Formato estándar de intercambio de logs de radioaficionado. |
+| **EiBi** | Lista gratuita de horarios de radiodifusión en onda corta de Eike Bierwirth ([eibispace.de](http://www.eibispace.de/)), publicada por temporada: **A** = verano, **B** = invierno (§5.5). |
 
 ---
 
@@ -78,7 +79,8 @@ Principios que guían el diseño:
 | Radio | Display LED de frecuencia editable; CAT por hamlib (`rigctld` propio o externo) | §4.5, §7.2 |
 | Señal | Medidor S con actual, media de 60 s, mínimo y pico | §4.6 |
 | Sugerencias | Estación más reciente a ±5 kHz, con lista de anteriores; `UNID` por defecto | §4.7 |
-| Adjuntos | Grabación FLAC a 24 kHz (máx. 2:00 por defecto), reproducción e imágenes | §4.9, §7.3 |
+| Horarios | Lista EiBi de la temporada, descargada en segundo plano; propone las emisoras en el aire | §4.7, §5.5 |
+| Adjuntos | Grabación FLAC a 24 kHz (máx. 2:00 por defecto), reproducción, imágenes y cualquier archivo (pegar o arrastrar) | §4.9, §7.3 |
 | Configuración | Radioescucha, perfiles, radios, antenas, audio y general | §4.10 |
 | Apariencia | Tema: seguir el sistema, claro u oscuro | §4.11 |
 | Idiomas | Interfaz en inglés, con traducción al español y preparada para más | §4.12 |
@@ -291,6 +293,33 @@ Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
 - Al aceptar una sugerencia, también se sugieren su **modo** e **idioma**, si aún no se han tocado.
 - La tolerancia (±5 kHz) se configura en ⚙ → General.
 
+**Emisoras según EiBi** (§5.5) — al poner el cursor en *Estación* (clic o Tab), si la lista EiBi tiene
+emisoras **en el aire** en esa frecuencia, fecha y hora UTC, el desplegable se abre solo y las
+muestra en un grupo propio, debajo de las del log:
+
+```
+  Del log
+    Radio Rebelde — 5024.8 kHz — 2026-01-28
+  EiBi B26 · 5025 kHz · 21:41z
+    Radio Rebelde · Español · Car · 0000–2400 · CUB · irregular
+    Radio Habana Cuba · Inglés · ENA · 0200–0230 · CUB
+```
+
+- Cada línea: estación, idioma, zona de destino, horario UTC y país, más los días si no es diaria
+  (*Lu–Vi*, *Sá*) y *irregular* / *alternativa* / *prueba* cuando EiBi lo marca así.
+- Coinciden las entradas a **±1 kHz** de la frecuencia (EiBi da la nominal), ordenadas por
+  cercanía; las de días dudosos (`irr`, `alt`, `test`…) van al final, en gris.
+- Al elegir una, se rellena la **estación** con el nombre de EiBi y se sugiere el **idioma** (si no
+  se ha tocado), traducido a la lista de idiomas de la app; un código que no esté en ella se pone
+  con su nombre en inglés de EiBi. El **modo** solo se sugiere cuando EiBi lo indica (`USB`, `LSB`,
+  `-CW` → CW). Todo sigue siendo editable.
+- La hora que se usa es la **actual** en *Nueva escucha* y la **de la escucha** en *Viendo* y
+  *Editando*, con la lista de su temporada si está en la carpeta.
+- Si se escribe en el campo, las sugerencias de ambos grupos se filtran por el texto.
+- No cambia el relleno automático: sigue siendo la estación del log a ±5 kHz o `UNID`. EiBi solo
+  propone; nunca escribe en el campo sin un clic del usuario.
+- Sin lista EiBi (nunca descargada y sin red), el grupo simplemente no aparece.
+
 **Modo** — desplegable editable: **AM / FM / CW / LSB / USB**.
 
 - **Sin CAT**: se elige a mano. Por defecto se propone el último modo usado en esa banda.
@@ -320,12 +349,26 @@ Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
   - Se pueden hacer **varias grabaciones** por escucha.
 - **Reproducir** (▶ o Ctrl+P): reproduce la grabación seleccionada, o la última si no hay ninguna
   seleccionada, por el dispositivo de salida configurado.
-- **Imagen** (📷 o Ctrl+I): añade PNG, JPG o WEBP. También se puede **arrastrar y soltar** o
-  **pegar** (Ctrl+V) sobre el panel, lo más cómodo para capturas de un waterfall SDR.
-- **Lista de adjuntos**: tarjetas con la duración de cada grabación y la miniatura de cada imagen.
-  - **Doble clic** abre el adjunto: las imágenes en el visor del sistema y el audio en la app.
+- **Imagen** (📷 o Ctrl+I): elige imágenes (PNG, JPG, WEBP, GIF, BMP, TIFF) o, cambiando el
+  filtro, cualquier archivo.
+- **Pegar y arrastrar** en la zona de adjuntos: **Ctrl+V** o clic derecho → **Pegar** (activo solo
+  si el portapapeles tiene algo que adjuntar). Lo más cómodo para capturas de un waterfall SDR:
+  - una **captura de pantalla** (imagen en el portapapeles) se guarda como PNG, con la etiqueta
+    *Imagen pegada 21:45z*;
+  - **archivos copiados** en el gestor de archivos (Ctrl+C) o arrastrados se adjuntan **tal cual**,
+    sean del tipo que sean, con su nombre como etiqueta. Por la extensión se reconocen las
+    imágenes (miniatura), el audio (FLAC, WAV, OGG, Opus, MP3: duración y reproducción en la app)
+    y el resto queda como **archivo** (PDF de una QSL, un log de decodificación…), con el icono
+    del sistema.
+  - Clic derecho → *Añadir archivos…* abre el selector con todos los tipos.
+  - En *Comentarios*, pegar o soltar una imagen también la adjunta (no se inserta como texto).
+- **Lista de adjuntos**: tarjetas con la duración de cada grabación, la miniatura de cada imagen o
+  el icono del archivo.
+  - **Doble clic** abre el adjunto: el audio en la app y lo demás con la aplicación del sistema.
   - **Supr** o clic derecho → *Eliminar* (con confirmación), *Abrir carpeta*, *Renombrar*.
-  - Un clic derecho sobre ⏺ o ▶ muestra también la lista de grabaciones, como atajo.
+  - Un clic derecho sobre ⏺ o ▶ muestra la lista de grabaciones de la escucha (`Grabación #1 · 0:42 ·
+    21:41z`, marcada la que suena): elegir una la reproduce. Debajo, *Detener reproducción* y
+    *Nueva grabación* / *Detener grabación*.
 - Los adjuntos de una escucha **aún no guardada** se escriben en disco desde el principio y se
   asocian al guardar. Si se descarta la escucha, se pregunta qué hacer con ellos.
 
@@ -344,7 +387,7 @@ desplegables, pero las escuchas antiguas lo conservan.
 | **Radios** | Nombre y casilla *Soporta CAT*. Con CAT: conexión (`rigctld` propio o externo), parámetros y tiempos (§7.2), y botón **Probar conexión** |
 | **Antenas** | Lista. Por defecto: *Telescópica integrada* e *Hilo largo* |
 | **Audio** | Dispositivo de grabación (con vúmetro de prueba) y de reproducción; duración máxima de grabación (**2:00**); frecuencia de muestreo (**24 kHz**; opciones 16 / 22,05 / 24 / 48), con una nota que indica si el dispositivo graba a 24 kHz directamente o se reduce desde 48 kHz |
-| **General** | **Tema** (§4.11); tolerancia de estación (**±5 kHz**); pausa máxima entre escuchas de una sesión (**30 min**); lista de idiomas sugeridos; carpeta de datos; copia de seguridad `.zip` |
+| **General** | **Tema** (§4.11); tolerancia de estación (**±5 kHz**); pausa máxima entre escuchas de una sesión (**30 min**); lista de idiomas sugeridos; carpeta de datos; copia de seguridad `.zip`; **horarios EiBi** (§5.5): casilla *Descargar automáticamente* (activada), estado (`B26 · actualizada 2026-12-05 · 8 870 entradas`) y botón *Actualizar ahora* |
 
 **Probar conexión** lee frecuencia, modo y nivel, mide el tiempo de respuesta real del radio y
 sugiere un intervalo de consulta, con un botón *Aplicar*.
@@ -484,6 +527,55 @@ radiodifusión. Límites en kHz (ambos incluidos); "—" significa que la banda 
 - Primero se borran los registros y después se mueven los archivos. Si alguno no se puede mover a la
   papelera, se queda en su sitio y se avisa: nunca queda una escucha apuntando a un archivo que ya no
   existe.
+
+### 5.5 Horarios EiBi
+
+La app usa la lista **EiBi** (Eike Bierwirth, [eibispace.de](http://www.eibispace.de/)), libre de
+uso, copia y distribución, también dentro de programas de terceros (según su `README.TXT`).
+
+**Temporadas.** EiBi publica un archivo por temporada, que coincide con los cambios de hora europeos:
+
+| Temporada | Desde (00:00 UTC) | Hasta | Archivo |
+|---|---|---|---|
+| **A** (primavera + verano) | último domingo de marzo | último domingo de octubre | `sked-A26.csv` = verano 2026 |
+| **B** (otoño + invierno) | último domingo de octubre | último domingo de marzo del año siguiente | `sked-B26.csv` = invierno 2026/27 |
+
+Los dos dígitos son el año en que **empieza** la temporada: en enero de 2027 sigue vigente la B26.
+
+**Descarga en segundo plano**, al arrancar (unos segundos después de mostrar la ventana, sin
+retrasarla):
+
+1. Se calcula la temporada de la fecha UTC actual.
+2. Se pide `http://www.eibispace.de/dx/sked-<temporada>.csv` (en minúsculas, como en el servidor)
+   con `If-Modified-Since` / `ETag`. Si no ha cambiado (304), no se descarga nada.
+3. **Transición**: si el archivo de la temporada nueva aún no existe (404, suele publicarse con
+   retraso), se usa el de la **temporada anterior**: el que ya esté en la carpeta o, si no, se
+   descarga. Se vuelve a probar la nueva en el siguiente arranque.
+4. La comprobación se hace **como máximo una vez al día** (EiBi actualiza la lista varias veces por
+   temporada). *Actualizar ahora* en ⚙ → General la fuerza.
+5. Se valida antes de reemplazar: la cabecera debe empezar por `kHz:75;Time(UTC):93;` y casi todas
+   las líneas deben tener 10 `;`. Si no, se conserva el archivo anterior.
+6. Sin red, o con el servidor caído, se usa lo que haya en la carpeta **sin avisos molestos**: el
+   estado se ve en ⚙ → General y en el tooltip del grupo EiBi.
+
+- Solo es una petición HTTP GET a eibispace.de, con `User-Agent: SWL-Notes/<versión>`; no se envía
+  ningún dato del usuario. Se puede desactivar con la casilla *Descargar automáticamente*.
+- Los archivos se guardan **tal cual** (Latin-1, CRLF) en `eibi/` dentro de la carpeta de datos
+  (§8.1), junto con `README.TXT` (de donde salen los nombres de los códigos de idioma). Se
+  conservan las temporadas anteriores para consultar escuchas antiguas; ocupan ~0,5 MB cada una.
+- La lista se lee en un hilo aparte y se indexa en memoria por frecuencia (~9 000 líneas).
+
+**Coincidencia** de una entrada con una frecuencia y un instante UTC:
+
+| Campo EiBi | Regla |
+|---|---|
+| kHz | a ±1 kHz de la frecuencia |
+| Hora (`2023-0100`) | el instante está en el intervalo; cruza la medianoche si el fin es menor que el inicio; `0000-2400` = todo el día |
+| Días | vacío = diario; `Mo`…`Su`, rangos (`We-Mo`, con vuelta), listas (`Tu,Th`, `SaSu`), dígitos (`1245`, 1 = lunes), fechas (`24Dec`). `irr`, `alt`, `tent`, `test`, `Ram`, `Haj`… = posible (al final, en gris). Lo que no se reconozca cuenta como posible |
+| Persistencia (#9) | `8` (inactiva) se descarta; `6` solo entre las fechas de inicio y fin (`ddmm`) |
+| `[mmyy]` en #11 | "última escucha conocida": se muestra en el tooltip |
+
+Las fechas y horas de EiBi son UTC, igual que las del log (§5.3).
 
 ---
 
@@ -713,6 +805,8 @@ swl-notes/
     ├── cat/              # cliente rigctld, gestor del proceso, catálogo hamlib,
     │                     # controlador en hilo propio (sondeo, envío, reconexión)
     ├── audio/            # grabación FLAC, diezmado, reproducción
+    ├── eibi/             # temporadas, descarga en segundo plano, lector CSV,
+    │                     # códigos de idioma y búsqueda por frecuencia y hora
     ├── export/           # CSV, ADIF, Human Text, copia .zip
     ├── i18n/             # .qm compilados (se generan en el build, no se versionan)
     └── ui/               # ventana, árbol, panel, tema, ortografía
@@ -734,11 +828,16 @@ se guarda dentro de la propia base de datos, así que no se usa `~/.config`.
 ~/.local/share/swl-notes/
 ├── swl-notes.sqlite
 ├── dictionary.txt                   # palabras añadidas al diccionario (§4.8)
+├── eibi/                            # horarios EiBi descargados (§5.5)
+│   ├── sked-a26.csv
+│   ├── sked-b26.csv
+│   └── README.TXT
 └── multimedia/
     └── 2026/02/01/                  # fecha UTC de la escucha
         ├── L000123_rec1.flac
         ├── L000123_rec2.flac
-        └── L000123_img1.png
+        ├── L000123_img1.png
+        └── L000123_file1.pdf            # cualquier otro archivo adjunto
 ```
 
 - La base de datos guarda **rutas relativas**, así que la carpeta se puede mover o copiar a otro equipo.
@@ -774,7 +873,9 @@ listening   (id, session_id, created_utc, updated_utc?,
              sinpo?, comments,
              copied_from_id?)                                -- si se creó desde otra escucha
 attachment  (id, listening_id, kind ['audio'|'image'], rel_path, created_utc,
-             duration_s?, sample_rate?)
+             duration_s?, sample_rate?,
+             label?)                                         -- nombre visible (migración v3)
+                                                             -- kind 'file' = otro archivo (v4)
 ```
 
 - La frecuencia se guarda en Hz (entero). La banda se calcula al guardar.
@@ -842,7 +943,7 @@ y las dependencias de ejecución.
 | `/usr/share/applications/swl-notes.desktop` | Entrada en el menú |
 | `/usr/share/icons/hicolor/scalable/apps/swl-notes.svg` | Icono |
 | `/usr/share/man/man1/swl-notes.1.gz` | Página de manual |
-| `/usr/share/metainfo/…metainfo.xml` | Ficha para los centros de software (fase 8, cuando haya un identificador definitivo) |
+| `/usr/share/metainfo/…metainfo.xml` | Ficha para los centros de software (fase 9, cuando haya un identificador definitivo) |
 
 Las traducciones van **dentro del paquete Python** y se cargan con `importlib.resources`. Así se
 encuentran igual con la app instalada que con `make run`.
@@ -871,6 +972,7 @@ encuentran igual con la app instalada que con `make run`.
 | El radio no informa del nivel S, o lo hace mal calibrado | *Probar conexión* con cada radio (fase 1) | Medidor desactivado; se usa SINPO |
 | El diezmado de 48 a 24 kHz introduce *aliasing* audible | Escuchar una grabación real (fase 1) | Ajustar el filtro (el audio útil está por debajo de 10 kHz) |
 | Un radio lento (modelos antiguos a 4800 bps) se satura con las consultas | Medir el tiempo de respuesta (fase 1) | Intervalos configurables por radio (§7.2) |
+| EiBi cambia el formato o el nombre de los archivos, o el sitio deja de estar disponible | Validar la cabecera y las líneas al descargar; tests con un extracto real | Se conserva la última lista buena; la app funciona igual sin EiBi |
 
 ---
 
@@ -887,12 +989,13 @@ sus tests pasando en Docker.
 | **3. Ventana principal** ✅ | Tema, árbol (etiquetas, orden, menús, buscador), los tres modos, estación, modo, idioma, SINPO, comentarios con ortografía; guardar, editar y eliminar | Se puede llevar un log completo **a mano**, sin CAT ni audio |
 | **4. Widgets propios** ✅ | Display LED (clic, rueda, teclado, acarreo) y medidor S (actual, media, mínimo y pico) | Tests de acarreo y préstamo; uso con ratón y teclado |
 | **5. Configuración y CAT** ✅ | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-991A, frecuencia y modo se sincronizan en ambos sentidos |
-| **6. Adjuntos** | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
+| **6. Adjuntos** ✅ | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
 | **7. Exportación y copia** | CSV, ADIF (`.adi` / `.adx`), Human Text, portapapeles y copia `.zip` | Los exportes de una sesión de prueba coinciden con los ejemplos de §6 |
-| **8. Idiomas y acabado** | Traducción al español, aviso de reinicio, icono definitivo, README, revisión de usabilidad | `.deb` 1.0.0 instalable, en inglés y en español |
+| **8. Horarios EiBi** | Temporadas A/B, descarga en segundo plano con transición, lector y búsqueda, grupo EiBi en *Estación*, opciones en ⚙ → General | Con la B26, a 5025 kHz y a la hora correcta aparece Radio Rebelde; sin red se usa la lista guardada |
+| **9. Idiomas y acabado** | Traducción al español, aviso de reinicio, icono definitivo, README, revisión de usabilidad | `.deb` 1.0.0 instalable, en inglés y en español |
 
 - Las **fases 0 y 1** van primero porque despejan los riesgos técnicos antes de construir la interfaz.
-- Las fases 2, 4 y 7 tienen mucha lógica pura y se cubren bien con tests.
+- Las fases 2, 4, 7 y 8 tienen mucha lógica pura y se cubren bien con tests.
 - La fase 1 necesita los radios **conectados a este equipo**.
 
 **Fase 0 — resultado (2026-12-10):** `make` construye `dist/swl-notes_0.1.0_all.deb` en Docker,
@@ -1030,6 +1133,31 @@ y con eso salieron limpias 10 de 10.
   (rigctld cortando a veces una segunda conexión recién aceptada) admite un reintento, igual que
   hace la app.
 
+**Fase 6 — resultado (2026-12-10):** `domain/attachments.py`, `audio/player.py` y
+`ui/widgets/attachments.py`.
+- Los adjuntos nuevos esperan en `multimedia/.pending/` hasta *Guardar*; entonces se mueven a
+  `multimedia/AAAA/MM/DD/L000123_rec1.flac` (o `_img1.png`) y se registran en una sola
+  transacción. *Descartar* los manda a la papelera. Lo que quede ahí tras un cierre inesperado
+  se ofrece en la *Nueva escucha* al arrancar.
+- **Grabar** (⏺ junto al display, o Ctrl+R): FLAC mono a la frecuencia de ⚙ → Audio (24 kHz
+  directa o reducida desde 48 kHz), con tiempo y barra hasta la duración máxima, donde se
+  detiene sola y avisa. **Reproducir** (▶ o Ctrl+P) toca la grabación seleccionada o la última.
+  La entrada de audio se elige en *Audio rec* (se recuerda y queda en la sesión).
+- **Imágenes** (PNG, JPG, WEBP) por botón (Ctrl+I), arrastrando a la ventana o pegando con
+  Ctrl+V, también sobre los comentarios (no se insertan como texto).
+- **Lista de adjuntos** con miniatura, duración, hora y formato; doble clic abre (las imágenes
+  con la app del sistema, el audio en SWL Notes), Supr elimina con el recuento de confirmación,
+  F2 renombra (solo cambia el nombre visible: los archivos mantienen el nombre sistemático) y
+  *Abrir carpeta*.
+- Si hay una grabación en curso, cambiar de escucha, abrir ⚙ o cerrar pregunta antes; *Guardar*
+  la detiene y la incluye.
+- Opción en ⚙ → Audio: **normalizar las grabaciones a −1 dBFS** (desactivada por defecto). Al
+  detener la grabación se escala el FLAC para que el pico quede a −1 dB del máximo (0 dB); sube o
+  baja la ganancia por igual, sin compresión, y el aviso indica los dB aplicados.
+- Probado con el audio USB del FT-991A (PCM2903B): 3 s grabados a 24 kHz, pico −13 dBFS.
+- Se puede adjuntar cualquier archivo y pegar capturas o archivos copiados (Ctrl+V o clic derecho → Pegar).
+- 261 tests (26 nuevos de adjuntos), también en el build de Docker.
+
 ---
 
 ## Anexo A — Registro de decisiones
@@ -1078,6 +1206,13 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 38 | En *Editando*, la escucha queda desacoplada del CAT (solo se sintoniza al cargarla) | §4.3 |
 | 39 | Al abrir ⚙ se detiene el CAT para liberar el puerto serie | §4.10 |
 | 40 | La O del SINPO es siempre el menor de S, I, N y P, calculada y no editable; ⓘ muestra la tabla UIT-R y los niveles S | §4.6 |
+| 41 | Los adjuntos nuevos esperan en `multimedia/.pending/` hasta guardar la escucha; se recuperan tras un cierre inesperado | §8.1 |
+| 42 | *Renombrar* un adjunto cambia solo su etiqueta (`attachment.label`); el archivo conserva el nombre sistemático | §8.2 |
+| 43 | Se puede adjuntar **cualquier archivo** (tipo `file`, migración v4); pegar (Ctrl+V o clic derecho) acepta capturas y archivos copiados en el gestor de archivos | §4.9 |
+| 44 | Horarios EiBi: la temporada (A/B) se calcula por la fecha UTC; en la transición, si la nueva aún no está publicada, se usa la anterior | §5.5 |
+| 45 | EiBi solo **propone** en el desplegable de *Estación* (grupo propio, abierto al poner el cursor); el relleno automático sigue siendo del log o `UNID` | §4.7 |
+| 46 | Descarga en segundo plano como máximo una vez al día, con `ETag`; desactivable; los archivos se guardan tal cual en `eibi/` y se conservan las temporadas anteriores | §5.5, §8.1 |
+| 47 | Coincidencia EiBi a ±1 kHz (frecuencia nominal), con la hora actual en *Nueva escucha* y la de la escucha al verla o editarla | §4.7, §5.5 |
 
 ---
 

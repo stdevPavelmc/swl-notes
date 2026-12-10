@@ -48,3 +48,26 @@ class FlacWriter:
     def close(self) -> None:
         if not self._file.closed:
             self._file.close()
+
+
+NORMALIZE_DBFS = -1.0  # peak level after normalization (0 dBFS = full scale)
+
+
+def normalize_flac(path: str | Path, target_dbfs: float = NORMALIZE_DBFS) -> float | None:
+    """Scale a finished recording so its peak sits at ``target_dbfs``.
+
+    Rewrites the file in place (through a temporary file, then an atomic rename) and returns the
+    gain applied in dB, or None for silence. Works both ways: quiet recordings are raised, a
+    recording that touches full scale is lowered to the target.
+    """
+    path = Path(path)
+    data, rate = soundfile.read(str(path), dtype="int16", always_2d=False)
+    peak = int(np.abs(data.astype(np.int32)).max()) if data.size else 0
+    if peak == 0:
+        return None
+    gain = (32768 * 10 ** (target_dbfs / 20)) / peak
+    scaled = np.clip(np.round(data.astype(np.float64) * gain), -32768, 32767).astype(np.int16)
+    tmp = path.with_name(path.name + ".tmp")
+    soundfile.write(str(tmp), scaled, rate, format="FLAC", subtype="PCM_16")
+    tmp.replace(path)
+    return 20 * float(np.log10(gain))

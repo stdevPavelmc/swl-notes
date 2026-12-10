@@ -29,11 +29,15 @@ def ensure_data_dir(path: Path) -> Path:
     return path
 
 
+ATTACHMENT_TAGS = {"audio": "rec", "image": "img", "file": "file"}
+
+
 def media_rel_path(listening_id: int, created_utc: datetime, kind: str, index: int, suffix: str) -> str:
     """Relative path of an attachment, e.g. ``multimedia/2026/02/01/L000123_rec1.flac``.
 
-    ``kind`` is ``"audio"`` (``rec``) or ``"image"`` (``img``); ``suffix`` includes the dot.
+    ``kind`` is ``"audio"`` (``rec``), ``"image"`` (``img``) or ``"file"`` (``file``, any other
+    document); ``suffix`` includes the dot.
     """
-    tag = {"audio": "rec", "image": "img"}[kind]
+    tag = ATTACHMENT_TAGS[kind]
     day = created_utc.strftime("%Y/%m/%d")
     return f"{MEDIA_DIR}/{day}/L{listening_id:06d}_{tag}{index}{suffix.lower()}"

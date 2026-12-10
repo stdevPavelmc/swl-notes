@@ -149,7 +149,37 @@ def _migrate_v2(conn: sqlite3.Connection, language: str) -> None:
 
 
 # Index i holds the step from user_version i to i + 1. Never edit a released step: append a new one.
-MIGRATIONS: list[Callable[[sqlite3.Connection, str], None]] = [_migrate_v1, _migrate_v2]
+def _migrate_v3(conn: sqlite3.Connection, language: str) -> None:
+    # Display name of an attachment ("Rename" in the attachments list, IDEA.md §4.9). The file
+    # keeps its systematic name (L000123_rec1.flac) so the folder stays predictable.
+    conn.execute("ALTER TABLE attachment ADD COLUMN label TEXT")
+
+
+def _migrate_v4(conn: sqlite3.Connection, language: str) -> None:
+    # Any file can be attached (kind 'file': PDFs, logs, …). SQLite cannot change a CHECK
+    # constraint, so the table is rebuilt with the same columns and ids.
+    conn.execute("""
+        CREATE TABLE attachment_v4 (
+            id           INTEGER PRIMARY KEY,
+            listening_id INTEGER NOT NULL REFERENCES listening(id) ON DELETE CASCADE,
+            kind         TEXT NOT NULL CHECK (kind IN ('audio', 'image', 'file')),
+            rel_path     TEXT NOT NULL UNIQUE,
+            created_utc  TEXT NOT NULL,
+            duration_s   REAL,
+            sample_rate  INTEGER,
+            label        TEXT
+        )""")
+    conn.execute("""INSERT INTO attachment_v4 (id, listening_id, kind, rel_path, created_utc, duration_s,
+                                               sample_rate, label)
+                    SELECT id, listening_id, kind, rel_path, created_utc, duration_s, sample_rate, label
+                    FROM attachment""")
+    conn.execute("DROP TABLE attachment")
+    conn.execute("ALTER TABLE attachment_v4 RENAME TO attachment")
+    conn.execute("CREATE INDEX attachment_listening ON attachment(listening_id)")
+
+
+MIGRATIONS: list[Callable[[sqlite3.Connection, str], None]] = [_migrate_v1, _migrate_v2, _migrate_v3,
+                                                               _migrate_v4]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

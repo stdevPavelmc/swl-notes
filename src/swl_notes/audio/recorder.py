@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Record an audio input to FLAC at 24 kHz mono (IDEA.md §7.3).
+"""Record an audio input to mono FLAC, 24 kHz by default (IDEA.md §7.3).
 
-Capture is done natively at 24 kHz when the device accepts it; otherwise at 48 kHz and
-decimated to 24 kHz. Stereo-only devices are downmixed to mono.
+Capture is done natively at the target rate when the device accepts it; for 24 kHz it can also
+be captured at 48 kHz and decimated. Stereo-only devices are downmixed to mono.
 """
 
 from __future__ import annotations
@@ -26,12 +26,13 @@ DEFAULT_SETTLE_MS = 350
 
 @dataclass(frozen=True)
 class CapturePlan:
-    rate: int  # capture rate: 24000 (native) or 48000 (decimated)
+    rate: int  # capture rate: the target (native) or 48000 (decimated 2:1 to 24 kHz)
     channels: int
+    target: int = TARGET_RATE
 
     @property
     def decimated(self) -> bool:
-        return self.rate != TARGET_RATE
+        return self.rate != self.target
 
 
 def _format(rate: int, channels: int) -> QAudioFormat:
@@ -42,14 +43,16 @@ def _format(rate: int, channels: int) -> QAudioFormat:
     return fmt
 
 
-def plan_capture(device: QAudioDevice, force_48k: bool = False) -> CapturePlan:
-    """Pick the capture format: 24 kHz if supported, else 48 kHz; mono if supported, else stereo."""
-    rates = [INPUT_RATE] if force_48k else [TARGET_RATE, INPUT_RATE]
+def plan_capture(device: QAudioDevice, force_48k: bool = False, target: int = TARGET_RATE) -> CapturePlan:
+    """Pick the capture format: the target rate if supported, else 48 kHz decimated (24 kHz target only)."""
+    rates = [target]
+    if target * 2 == INPUT_RATE:
+        rates = [INPUT_RATE] if force_48k else [target, INPUT_RATE]
     for rate in rates:
         for channels in (1, 2):
             if device.isFormatSupported(_format(rate, channels)):
-                return CapturePlan(rate, channels)
-    raise RuntimeError(f"'{device.description()}' supports neither 24 kHz nor 48 kHz 16-bit capture")
+                return CapturePlan(rate, channels, target)
+    raise RuntimeError(f"'{device.description()}' cannot record 16-bit audio at {target / 1000:g} kHz")
 
 
 def input_devices() -> list[QAudioDevice]:
@@ -93,17 +96,18 @@ class AudioRecorder(QObject):
         max_seconds: float = DEFAULT_MAX_SECONDS,
         force_48k: bool = False,
         settle_ms: int = DEFAULT_SETTLE_MS,
+        target_rate: int = TARGET_RATE,
     ) -> CapturePlan:
         if self.recording:
             raise RuntimeError("already recording")
         device = device or default_input()
         if device.isNull():
             raise RuntimeError("no audio input device available")
-        self.plan = plan_capture(device, force_48k)
+        self.plan = plan_capture(device, force_48k, target_rate)
         self.max_seconds = max_seconds
         self._decimator = Decimator2() if self.plan.decimated else None
-        self._settle_left = int(settle_ms * TARGET_RATE / 1000)
-        self._writer = FlacWriter(path)
+        self._settle_left = int(settle_ms * target_rate / 1000)
+        self._writer = FlacWriter(path, target_rate)
         self._source = QAudioSource(device, _format(self.plan.rate, self.plan.channels), self)
         self._io = self._source.start()
         if self._io is None:
@@ -127,7 +131,7 @@ class AudioRecorder(QObject):
             drop = min(self._settle_left, samples.size)
             samples = samples[drop:]
             self._settle_left -= drop
-        remaining = int(self.max_seconds * TARGET_RATE) - self._writer.frames
+        remaining = int(self.max_seconds * self.plan.target) - self._writer.frames
         self._writer.write(samples[: max(remaining, 0)])
         self.progress.emit(self._writer.seconds)
         if remaining <= samples.size:

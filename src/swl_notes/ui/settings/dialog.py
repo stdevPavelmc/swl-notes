@@ -11,6 +11,7 @@ from PySide6.QtCore import QByteArray, Qt, QTime, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtMultimedia import QAudioFormat, QAudioSource, QMediaDevices
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -295,7 +296,9 @@ class AudioTab(QWidget):
         self.capture_note.setEnabled(False)
         self.capture_note.setWordWrap(True)
         self.max_duration = QTimeEdit()
-        self.max_duration.setDisplayFormat("m:ss")
+        # "2:00" alone could read as two hours: show the unit ("2:00 min").
+        unit = self.tr("min")
+        self.max_duration.setDisplayFormat(f"m:ss '{unit}'")
         self.max_duration.setMinimumTime(QTime.fromMSecsSinceStartOfDay(10_000))
         self.max_duration.setMaximumTime(QTime.fromMSecsSinceStartOfDay(59 * 60_000 + 59_000))
         self.rate = QComboBox()
@@ -307,6 +310,11 @@ class AudioTab(QWidget):
         form.addRow(self.tr("Playback device"), self.output)
         form.addRow(self.tr("Maximum recording length"), self.max_duration)
         form.addRow(self.tr("Sample rate"), self.rate)
+        self.normalize = QCheckBox(self.tr("Normalize recordings to −1 dBFS"))
+        self.normalize.setToolTip(self.tr(
+            "When a recording stops, its volume is scaled so the loudest peak sits at −1 dB "
+            "below full scale (0 dB). Quiet recordings get louder; it does not compress."))
+        form.addRow("", self.normalize)
         self.input.currentIndexChanged.connect(self._input_changed)
         self.rate.currentIndexChanged.connect(self._update_note)
         self.test_button.toggled.connect(self._toggle_test)
@@ -329,11 +337,12 @@ class AudioTab(QWidget):
             self.capture_note.setText(self.tr("No recording device found."))
             return
         try:
-            plan = plan_capture(dev)
-        except RuntimeError as exc:
-            self.capture_note.setText(str(exc))
+            plan = plan_capture(dev, target=self.rate.currentData())
+        except RuntimeError:
+            self.capture_note.setText(self.tr("This device cannot record at {rate} kHz.").format(
+                rate=f"{self.rate.currentData() / 1000:g}"))
             return
-        if plan.rate == self.rate.currentData():
+        if not plan.decimated:
             self.capture_note.setText(self.tr("This device records at {rate} kHz directly.").format(
                 rate=f"{plan.rate / 1000:g}"))
         else:
@@ -354,6 +363,7 @@ class AudioTab(QWidget):
         self.max_duration.setTime(QTime.fromMSecsSinceStartOfDay(seconds * 1000))
         index = self.rate.findData(store.get_int_setting("rec_sample_rate", 24000))
         self.rate.setCurrentIndex(index if index >= 0 else self.rate.findData(24000))
+        self.normalize.setChecked(store.get_setting("rec_normalize", "0") == "1")
         self._update_note()
 
     def save(self, store: Store) -> None:
@@ -361,6 +371,7 @@ class AudioTab(QWidget):
         store.set_setting("audio_output", self.output.currentData() or "")
         store.set_setting("rec_max_seconds", str(self.max_duration.time().msecsSinceStartOfDay() // 1000))
         store.set_setting("rec_sample_rate", str(self.rate.currentData()))
+        store.set_setting("rec_normalize", "1" if self.normalize.isChecked() else "0")
 
     def stop(self) -> None:
         self.test_button.setChecked(False)

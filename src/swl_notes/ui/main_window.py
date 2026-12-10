@@ -6,13 +6,28 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, Qt, QTimer
-from PySide6.QtGui import QAction, QCloseEvent, QKeySequence, QShortcut
-from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QSplitter, QToolBar
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QCloseEvent, QDesktopServices, QImage, QKeySequence, QShortcut
+from PySide6.QtMultimedia import QMediaDevices
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QInputDialog,
+    QLabel,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QSplitter,
+    QToolBar,
+)
 
 from swl_notes.cat.config import cat_config_from_row
 from swl_notes.cat.controller import CONNECTED, CONNECTING, ERROR, OFF, CatController
+from swl_notes.audio.flac import normalize_flac
+from swl_notes.audio.player import AudioPlayer
+from swl_notes.audio.recorder import AudioRecorder
 from swl_notes.db.store import Listening, Store
+from swl_notes.domain.attachments import AttachmentService
 from swl_notes.domain.bands import band_for
 from swl_notes.domain.deletion import DeletionPlan, DeletionService
 from swl_notes.domain.formats import format_khz, hhmm_z, utc_now
@@ -26,6 +41,7 @@ from swl_notes.ui.settings.wizard import FirstRunWizard, needs_first_run
 from swl_notes.ui.listening_panel import EDITING, NEW, VIEWING, ListeningPanel
 from swl_notes.ui.session_tree import BAND, LISTENING, MONTH, SESSION, YEAR, NodeKey, SessionTree
 from swl_notes.ui.spell import SpellChecker
+from swl_notes.ui.widgets.attachments import file_urls, has_attachable, mmss
 
 STATUS_TIMEOUT_MS = 8000
 
@@ -45,6 +61,10 @@ class MainWindow(QMainWindow):
         self.sessions = SessionService(store, clock)
         self.suggestions = Suggestions(store)
         self.deleter = DeletionService(store, self.data_dir)
+        self.attachment_service = AttachmentService(store, self.data_dir, clock=clock)
+        self.recorder = AudioRecorder(self)
+        self.player = AudioPlayer(self)
+        self._playing_entry = None
         self.setWindowTitle(self.tr("SWL Notes"))
         theme.apply_theme(store.get_setting("theme", theme.THEME_SYSTEM))
 
@@ -75,6 +95,9 @@ class MainWindow(QMainWindow):
         self.minute_timer.timeout.connect(self._refresh_strip)
         self.minute_timer.start(15_000)
         self.update_cat()
+        self._refresh_audio_inputs()
+        self._recover_pending()
+        self._update_transport()
 
     # -- construction ---------------------------------------------------------------
     def _build_toolbar(self) -> None:
@@ -113,10 +136,35 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, activated=self.discard)
         QShortcut(QKeySequence("Ctrl+E"), self, activated=self.edit_loaded)
         QShortcut(QKeySequence("Ctrl+F"), self, activated=self._focus_search)
+        QShortcut(QKeySequence("Ctrl+R"), self, activated=self.record_toggle)
+        QShortcut(QKeySequence("Ctrl+P"), self, activated=self.play_toggle)
+        QShortcut(QKeySequence("Ctrl+I"), self, activated=self.add_images)
 
     def _connect(self) -> None:
         self.new_session_action.triggered.connect(self.force_new_session)
         self.settings_action.triggered.connect(self.open_settings)
+        self.panel.audioChanged.connect(self._remember_audio)
+        self.panel.record_button.clicked.connect(self.record_toggle)
+        self.panel.play_button.clicked.connect(self.play_toggle)
+        self.panel.record_button.menuRequested.connect(self._show_recordings_menu)
+        self.panel.play_button.menuRequested.connect(self._show_recordings_menu)
+        self.panel.attachments.recordClicked.connect(self.record_toggle)
+        self.panel.attachments.imageClicked.connect(self.add_images)
+        self.panel.imagesOffered.connect(self.images_from_mime)
+        att_list = self.panel.attachments.list
+        att_list.openRequested.connect(self.open_entry)
+        att_list.deleteRequested.connect(self.delete_entry)
+        att_list.renameRequested.connect(self.rename_entry)
+        att_list.folderRequested.connect(self.open_entry_folder)
+        att_list.pasteRequested.connect(self.paste_image)
+        att_list.addFilesRequested.connect(self.add_files)
+        att_list.currentItemChanged.connect(lambda *_a: self._update_transport())
+        self.recorder.progress.connect(lambda _s: self._update_transport())
+        self.recorder.finished.connect(self._recording_finished)
+        self.recorder.error.connect(lambda text: self.notify(self.tr("Recording error: {error}").format(error=text)))
+        self.player.positionChanged.connect(lambda _s: self._update_transport())
+        self.player.stopped.connect(self._update_transport)
+        self.player.error.connect(lambda text: self.notify(self.tr("Playback error: {error}").format(error=text)))
         self.panel.catClicked.connect(self.cat.retry)
         self.panel.freq.edited.connect(self._user_frequency)
         self.panel.modeChosen.connect(self._user_mode)
@@ -187,7 +235,7 @@ class MainWindow(QMainWindow):
             return int(value) if value and value.isdigit() else None
 
         return Equipment(remembered("last_location_id"), remembered("last_radio_id"),
-                         remembered("last_antenna_id"), None)
+                         remembered("last_antenna_id"), self.panel.audio.currentText() or None)
 
     def _session_text(self) -> tuple[str, bool]:
         now = self.now()
@@ -216,24 +264,34 @@ class MainWindow(QMainWindow):
     # -- modes ------------------------------------------------------------------------
     def confirm_leave(self) -> bool:
         """Unsaved changes? Ask Save / Discard / Cancel. Returns True if it is OK to go on."""
+        if not self.confirm_stop_recording():
+            return False
         if not self.panel.dirty:
             return True
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle(self.tr("Unsaved changes"))
-        box.setText(self.tr("The current listening has unsaved changes."))
+        text = self.tr("The current listening has unsaved changes.")
+        if self.panel.pending:
+            text += "\n" + self._pending_trash_text()
+        box.setText(text)
         box.setStandardButtons(QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
                                | QMessageBox.StandardButton.Cancel)
         box.setDefaultButton(QMessageBox.StandardButton.Save)
         answer = box.exec()
         if answer == QMessageBox.StandardButton.Save:
             return self.save()
-        return answer == QMessageBox.StandardButton.Discard
+        if answer == QMessageBox.StandardButton.Discard:
+            self._drop_pending()
+            return True
+        return False
 
     def enter_new(self, keep_frequency: bool = True) -> None:
         self._restore_equipment()
         self.panel.set_mode(NEW)
         self.panel.clear_for_new(keep_frequency)
+        self.panel.show_attachments(self.data_dir)
+        self._update_transport()
         self._refresh_strip()
         self.panel.freq.setFocus()
 
@@ -256,6 +314,7 @@ class MainWindow(QMainWindow):
             return False
         self.panel.set_mode(VIEWING)
         self.panel.load(lst, **self._names_for(lst))
+        self._load_attachments(lst.id)
         self._tune_to(lst)
         self._refresh_strip()
         self.tree.select_listening(listening_id)
@@ -270,6 +329,7 @@ class MainWindow(QMainWindow):
             if lst is None:
                 return False
             self.panel.load(lst, **self._names_for(lst))
+            self._load_attachments(lst.id)
             self._tune_to(lst)
         self.panel.set_mode(EDITING)
         self.panel.dirty = False
@@ -282,16 +342,24 @@ class MainWindow(QMainWindow):
             self.edit_listening(self.panel.source.id)
 
     def discard(self) -> None:
+        if not self.confirm_stop_recording():
+            return
         if self.panel.mode == EDITING and self.panel.source:
             src_id = self.panel.source.id
+            if self.panel.pending and not self._ask(self._pending_trash_text(), self.tr("Discard")):
+                return
+            self._drop_pending()
             self.panel.dirty = False
             self.view_listening_force(src_id)
             return
         if self.panel.mode == NEW and not self.panel.dirty:
             return
-        if self.panel.mode == NEW and not self._ask(self.tr("Discard this listening?"),
-                                                    self.tr("Discard")):
+        question = self.tr("Discard this listening?")
+        if self.panel.pending:
+            question += "\n" + self._pending_trash_text()
+        if (self.panel.mode == NEW or self.panel.pending) and not self._ask(question, self.tr("Discard")):
             return
+        self._drop_pending()
         self.panel.dirty = False
         self.enter_new()
 
@@ -359,15 +427,18 @@ class MainWindow(QMainWindow):
         try:
             values = panel.values()
         except ValueError:
-            self.notify(self.tr("SINPO needs all five digits (1–5), or none."))
+            self.notify(self.tr("SINPO needs S, I, N and P (1–5), or none."))
             panel.sinpo.boxes[0].setFocus()
             return False
+        if self.recorder.recording:
+            self.recorder.stop()  # the recording so far is saved with the listening
         panel.station.confirm()
         now = self.now()
 
         if panel.mode == EDITING and panel.source:
             self.sessions.edit_listening(panel.source.id, now, freq_hz=freq, **values)
             saved_id = panel.source.id
+            self._commit_pending(saved_id)
             self.panel.dirty = False
             self.reload_tree()
             self.view_listening_force(saved_id)
@@ -383,6 +454,7 @@ class MainWindow(QMainWindow):
             values["copied_from_id"] = panel.source.id
 
         result = self.sessions.save_new_listening(freq, self.current_equipment(), now, **values)
+        self._commit_pending(result.listening_id)
         self.panel.dirty = False
         band = band_for(freq, self.store.itu_region).label
         message = self.tr("Saved · {khz} kHz · {band}").format(khz=format_khz(freq), band=band)
@@ -414,14 +486,15 @@ class MainWindow(QMainWindow):
             "listenings": (self.tr("{n} listening"), self.tr("{n} listenings")),
             "recordings": (self.tr("{n} recording"), self.tr("{n} recordings")),
             "images": (self.tr("{n} image"), self.tr("{n} images")),
+            "files": (self.tr("{n} file"), self.tr("{n} files")),
         }
         parts = [forms[k][0 if n == 1 else 1].format(n=n) for k, n in s.items() if n]
         return ", ".join(parts)
 
     def confirm_delete(self, plan: DeletionPlan) -> bool:
         text = self.tr("This will delete {what}.").format(what=self.describe_plan(plan))
-        if plan.recordings or plan.images:
-            text += "\n" + self.tr("Recordings and images go to the system trash.")
+        if plan.recordings or plan.images or plan.files:
+            text += "\n" + self.tr("Attached files go to the system trash.")
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
         box.setWindowTitle(self.tr("Delete"))
@@ -473,6 +546,288 @@ class MainWindow(QMainWindow):
         if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange) and hasattr(self, "panel"):
             self._theme_changed()
         super().changeEvent(event)
+
+    # -- attachments ------------------------------------------------------------------
+    def _refresh_audio_inputs(self) -> None:
+        devices = [(d.description(), bytes(d.id()).decode(errors="replace")) for d in QMediaDevices.audioInputs()]
+        self.panel.set_audio_inputs(devices, self.store.get_setting("audio_input", "") or "")
+
+    def _remember_audio(self) -> None:
+        self.store.set_setting("audio_input", self.panel.audio.currentData() or "")
+
+    def _input_device(self):
+        wanted = self.panel.audio.currentData() or ""
+        for dev in QMediaDevices.audioInputs():
+            if wanted and bytes(dev.id()).decode(errors="replace") == wanted:
+                return dev
+        return QMediaDevices.defaultAudioInput()
+
+    def _load_attachments(self, listening_id: int) -> None:
+        self.panel.saved = self.store.attachments(listening_id)
+        self.panel.show_attachments(self.data_dir)
+        self._update_transport()
+
+    def _recover_pending(self) -> None:
+        found = self.attachment_service.recover_pending()
+        if found:
+            self.panel.add_pending(found, self.data_dir)
+            self._refresh_strip()
+            self.notify(self.tr("Recovered {n} unsaved attachments from the last session: save or discard them.")
+                        .format(n=len(found)))
+
+    def _commit_pending(self, listening_id: int) -> None:
+        if not self.panel.pending:
+            return
+        try:
+            self.attachment_service.commit(listening_id, self.panel.pending)
+        except OSError as exc:
+            QMessageBox.warning(self, self.tr("Attachments"), self.tr(
+                "The attachments could not be moved into the data folder: {error}\n"
+                "They stay in multimedia/.pending and will be offered again.").format(error=exc))
+            return
+        self.panel.pending = []
+
+    def _drop_pending(self) -> None:
+        if self.panel.pending:
+            self.player.stop()
+            failed = self.attachment_service.discard(self.panel.pending)
+            if failed:
+                self.notify(self.tr("{n} files could not be moved to the trash.").format(n=len(failed)))
+            self.panel.pending = []
+
+    def _pending_trash_text(self) -> str:
+        n = len(self.panel.pending)
+        if n == 1:
+            return self.tr("Its new attachment goes to the trash.")
+        return self.tr("Its {n} new attachments go to the trash.").format(n=n)
+
+    def confirm_stop_recording(self) -> bool:
+        """A recording in progress: ask before leaving the listening (it is kept as an attachment)."""
+        if not self.recorder.recording:
+            return True
+        if not self._ask(self.tr("A recording is in progress. Stop it?"), self.tr("Stop recording"),
+                         cancel_default=False):
+            return False
+        self.recorder.stop()
+        return True
+
+    def record_toggle(self) -> None:
+        if self.recorder.recording:
+            self.recorder.stop()
+            return
+        self.player.stop()
+        max_s = self.store.get_int_setting("rec_max_seconds", 120)
+        rate = self.store.get_int_setting("rec_sample_rate", 24000)
+        path = self.attachment_service.new_recording_path()
+        try:
+            self.recorder.start(path, self._input_device(), max_seconds=max_s, target_rate=rate)
+        except RuntimeError as exc:
+            path.unlink(missing_ok=True)
+            self.notify(self.tr("Cannot record: {error}").format(error=exc))
+            return
+        self._update_transport()
+
+    def _recording_finished(self, path: str, seconds: float) -> None:
+        plan = self.recorder.plan
+        max_s = self.recorder.max_seconds
+        if seconds <= 0.05:  # stopped before any audio arrived
+            Path(path).unlink(missing_ok=True)
+            self._update_transport()
+            return
+        normalized = ""
+        if self.store.get_setting("rec_normalize", "0") == "1":
+            try:
+                gain = normalize_flac(path)
+            except (OSError, RuntimeError) as exc:  # soundfile raises RuntimeError subclasses
+                self.notify(self.tr("Could not normalize the recording: {error}").format(error=exc))
+            else:
+                if gain is not None:
+                    normalized = " · " + self.tr("normalized {gain} dB").format(gain=f"{gain:+.1f}")
+        pending = self.attachment_service.recording_done(Path(path), seconds, plan.target if plan else None)
+        self.panel.add_pending([pending], self.data_dir)
+        self._refresh_strip()
+        if seconds >= max_s - 0.05:
+            self.notify(self.tr("Recording stopped at the maximum length ({max}).").format(max=mmss(max_s))
+                        + normalized)
+        else:
+            self.notify(self.tr("Recording added · {length}").format(length=mmss(seconds)) + normalized)
+        self._update_transport()
+
+    def _play_target(self):
+        """The selected recording, else the last one."""
+        current = self.panel.attachments.list.current_entry()
+        if current is not None and current.kind == "audio":
+            return current
+        audio = [e for e in self.panel.attachments.list.entries if e.kind == "audio"]
+        return audio[-1] if audio else None
+
+    def recordings_menu(self) -> QMenu:
+        """Right click on Record / Play: this listening's recordings; picking one plays it."""
+        menu = QMenu(self)
+        audio = [e for e in self.panel.attachments.list.entries if e.kind == "audio"]
+        playing = self._playing_entry.path if self.player.playing and self._playing_entry else None
+        for entry in audio:
+            title = self.panel.attachments.list.title(entry)
+            text = f"{title} · {mmss(entry.duration_s)} · {hhmm_z(entry.created_utc)}"
+            action = menu.addAction(text, lambda e=entry: self.play_entry(e))
+            action.setCheckable(True)
+            action.setChecked(entry.path == playing)
+        if not audio:
+            menu.addAction(self.tr("No recordings yet")).setEnabled(False)
+        menu.addSeparator()
+        if self.player.playing:
+            menu.addAction(self.tr("Stop playback"), self.player.stop)
+        menu.addAction(self.tr("Stop recording  (Ctrl+R)") if self.recorder.recording
+                       else self.tr("New recording  (Ctrl+R)"), self.record_toggle)
+        return menu
+
+    def _show_recordings_menu(self, global_pos) -> None:
+        self.recordings_menu().exec(global_pos)
+
+    def play_toggle(self) -> None:
+        if self.player.playing:
+            self.player.stop()
+            return
+        entry = self._play_target()
+        if entry is None:
+            self.notify(self.tr("No recording to play."))
+            return
+        self.play_entry(entry)
+
+    def play_entry(self, entry) -> None:
+        if self.recorder.recording:
+            self.notify(self.tr("Stop the recording first."))
+            return
+        self._playing_entry = entry
+        self.player.play(entry.path, self.store.get_setting("audio_output", "") or None)
+        self._update_transport()
+
+    def _update_transport(self) -> None:
+        rec, play = self.panel.record_button, self.panel.play_button
+        if self.recorder.recording and self.recorder.writer is not None:
+            done = self.recorder.writer.seconds
+            rec.show_state(f"{mmss(done)} / {mmss(self.recorder.max_seconds)}", self.tr("Stop"),
+                           done / max(1.0, self.recorder.max_seconds), active=True)
+        else:
+            rec.show_state("", self.tr("Record"))
+        if self.player.playing:
+            entry = self._playing_entry
+            total = entry.duration_s if entry else None
+            pos = self.player.player.position() / 1000
+            play.show_state(f"{mmss(pos)} / {mmss(total)}", self.tr("Stop"),
+                            pos / total if total else None, active=True)
+            play.button.setEnabled(True)
+        else:
+            target = self._play_target()
+            play.button.setEnabled(target is not None)
+            detail = f"#{target.number} · {mmss(target.duration_s)}" if target else self.tr("no recording")
+            play.show_state(self.tr("Play"), detail)
+
+    def add_images(self) -> None:
+        self._pick_files(self.tr("Add images"), image_first=True)
+
+    def add_files(self) -> None:
+        self._pick_files(self.tr("Add files"), image_first=False)
+
+    def _pick_files(self, title: str, image_first: bool) -> None:
+        images = self.tr("Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.tif *.tiff)")
+        everything = self.tr("All files (*)")
+        filters = f"{images};;{everything}" if image_first else f"{everything};;{images}"
+        files, _ = QFileDialog.getOpenFileNames(self, title, str(Path.home()), filters)
+        self.add_image_files([Path(f) for f in files])
+
+    def add_image_files(self, paths: list[Path]) -> None:
+        """Attach files from the PC (any type; images and audio get a thumbnail or playback)."""
+        added = []
+        for path in paths:
+            try:
+                added.append(self.attachment_service.add_file(path))
+            except (OSError, ValueError) as exc:
+                self.notify(str(exc))
+        if added:
+            self.panel.add_pending(added, self.data_dir)
+            self._refresh_strip()
+            self._update_transport()
+            if len(added) > 1:
+                self.notify(self.tr("{n} attachments added").format(n=len(added)))
+            elif added[0].kind == "image":
+                self.notify(self.tr("Image added"))
+            else:
+                self.notify(self.tr("Attachment added · {name}").format(name=added[0].label))
+
+    def images_from_mime(self, mime) -> None:
+        """Dropped or pasted content: files first (a copy in the file manager), else image data."""
+        paths = file_urls(mime)
+        if paths:
+            self.add_image_files(paths)
+        elif mime.hasImage():
+            self.add_image_data(mime.imageData())
+
+    def add_image_data(self, image) -> None:
+        image = QImage(image)
+        if image.isNull():
+            return
+        data = QByteArray()
+        buffer = QBuffer(data)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        image.save(buffer, "PNG")
+        buffer.close()
+        label = self.tr("Pasted image {time}").format(time=hhmm_z(self.now()))
+        pending = self.attachment_service.add_image_bytes(bytes(data.data()), ".png", label)
+        self.panel.add_pending([pending], self.data_dir)
+        self._refresh_strip()
+        self.notify(self.tr("Image added"))
+
+    def paste_image(self) -> None:
+        mime = QApplication.clipboard().mimeData()
+        if has_attachable(mime):
+            self.images_from_mime(mime)
+        else:
+            self.notify(self.tr("The clipboard has no image or file to attach."))
+
+    def open_entry(self, entry) -> None:
+        if entry.kind == "audio":
+            self.play_entry(entry)
+        else:  # images and other files: the system's application
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(entry.path)))
+
+    def open_entry_folder(self, entry) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(entry.path.parent)))
+
+    def rename_entry(self, entry) -> None:
+        current = entry.label or self.panel.attachments.list.title(entry)
+        text, ok = QInputDialog.getText(self, self.tr("Rename attachment"), self.tr("Name shown in the list:"),
+                                        text=current)
+        if ok:
+            self.set_entry_label(entry, text)
+
+    def set_entry_label(self, entry, text: str) -> None:
+        label = text.strip() or None
+        if entry.saved:
+            self.attachment_service.rename(entry.attachment.id, label)
+            self.panel.saved = self.store.attachments(entry.attachment.listening_id)
+        else:
+            entry.pending.label = label
+        self.panel.show_attachments(self.data_dir)
+
+    def delete_entry(self, entry) -> None:
+        if self.player.playing and self._playing_entry is not None and self._playing_entry.path == entry.path:
+            self.player.stop()
+        if not entry.saved:
+            if self._ask(self.tr("Remove this unsaved attachment? The file goes to the trash."), self.tr("Remove")):
+                self.attachment_service.discard([entry.pending])
+                self.panel.pending.remove(entry.pending)
+                self.panel.show_attachments(self.data_dir)
+                self._update_transport()
+            return
+        plan = self.attachment_service.plan_delete(entry.attachment.id)
+        if not self.confirm_delete(plan):
+            return
+        result = self.attachment_service.delete(plan)
+        if result.not_trashed:
+            self.notify(self.tr("{n} files could not be moved to the trash.").format(n=len(result.not_trashed)))
+        self._load_attachments(entry.attachment.listening_id)
+        self.reload_tree()
 
     # -- CAT ------------------------------------------------------------------------
     def update_cat(self) -> None:
@@ -557,6 +912,8 @@ class MainWindow(QMainWindow):
                 self.offer_restart()
 
     def open_settings(self, tab: int | None = None) -> SettingsResult | None:
+        if not self.confirm_stop_recording():
+            return None
         # The settings test may need the serial port: release it while the dialog is open.
         self.cat.stop()
         self.cat_radio_id = None
@@ -620,6 +977,9 @@ class MainWindow(QMainWindow):
         self._shut_down = True
         for timer in (self.minute_timer, self.clock_timer, self.panel.auto_timer):
             timer.stop()
+        if self.recorder.recording:
+            self.recorder.stop()  # kept in multimedia/.pending, offered again next time
+        self.player.stop()
         self.cat.shutdown()
         try:
             theme.notifier.changed.disconnect(self._theme_changed)

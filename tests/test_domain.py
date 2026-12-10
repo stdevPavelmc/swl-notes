@@ -412,7 +412,7 @@ def media_log(tmp_path, store, svc):
 def test_delete_band_keeps_rest_of_session(media_log, store):
     deleter, ids, trashed = media_log
     plan = deleter.plan_band(ids["a1"].session_id, "60m")
-    assert plan.summary() == {"sessions": 0, "listenings": 2, "recordings": 2, "images": 1}
+    assert plan.summary() == {"sessions": 0, "listenings": 2, "recordings": 2, "images": 1, "files": 0}
     result = deleter.execute(plan)
     assert result.not_trashed == [] and len(trashed) == 3
     assert [lst.band for lst in store.listenings(ids["a1"].session_id)] == ["MW"]
@@ -422,7 +422,7 @@ def test_delete_band_keeps_rest_of_session(media_log, store):
 def test_deleting_last_listening_removes_session(media_log, store):
     deleter, ids, _ = media_log
     plan = deleter.plan_listening(ids["b1"].listening_id)
-    assert plan.summary() == {"sessions": 1, "listenings": 1, "recordings": 1, "images": 0}
+    assert plan.summary() == {"sessions": 1, "listenings": 1, "recordings": 1, "images": 0, "files": 0}
     deleter.execute(plan)
     assert store.get_session(ids["b1"].session_id) is None
 
@@ -431,11 +431,11 @@ def test_delete_month_and_year(media_log, store):
     deleter, ids, trashed = media_log
     empty = store.create_session(t("2026-02-20 10:00"))  # a session with no listenings in February
     plan = deleter.plan_month(2026, 2)
-    assert plan.summary() == {"sessions": 3, "listenings": 4, "recordings": 3, "images": 1}
+    assert plan.summary() == {"sessions": 3, "listenings": 4, "recordings": 3, "images": 1, "files": 0}
     deleter.execute(plan)
     assert [s.id for s in store.sessions()] == [ids["c1"].session_id]
     assert store.get_session(empty) is None
-    assert deleter.plan_year(2026).summary() == {"sessions": 1, "listenings": 1, "recordings": 0, "images": 0}
+    assert deleter.plan_year(2026).summary() == {"sessions": 1, "listenings": 1, "recordings": 0, "images": 0, "files": 0}
     assert deleter.plan_year(2025).empty
 
 

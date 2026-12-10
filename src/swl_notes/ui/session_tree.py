@@ -120,7 +120,8 @@ class SessionTree(QWidget):
         return self.tr("Session d{day}, {time}").format(day=started.day, time=hhmm_z(started))
 
     def listening_label(self, lst: Listening, kinds: set[str]) -> str:
-        icons = ("🎙" if "audio" in kinds else "") + ("🖼" if "image" in kinds else "")
+        icons = ("🎙" if "audio" in kinds else "") + ("🖼" if "image" in kinds else "") + (
+            "📎" if "file" in kinds else "")
         text = f"{format_khz(lst.freq_hz)} - {lst.station}"
         return f"{text}   {icons}" if icons else text
 

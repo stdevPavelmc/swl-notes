@@ -18,7 +18,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from swl_notes.db.store import Listening, StationCandidate
+from pathlib import Path
+
+from swl_notes.db.store import Attachment, Listening, StationCandidate
 from swl_notes.domain.bands import band_for
 from swl_notes.ui import theme
 from swl_notes.ui.fields import (
@@ -28,9 +30,11 @@ from swl_notes.ui.fields import (
     SinpoField,
     StationField,
 )
+from swl_notes.domain.attachments import PendingFile
 from swl_notes.domain.smeter import Levels, suggested_sinpo_s
 from swl_notes.ui.spell import SpellChecker, SpellTextEdit
 from swl_notes.ui.widgets.frequency_display import FrequencyDisplay
+from swl_notes.ui.widgets.attachments import AttachmentEntry, AttachmentsArea, TransportButton, has_attachable
 from swl_notes.ui.widgets.smeter import SMeter
 
 NEW, VIEWING, EDITING = "new", "viewing", "editing"
@@ -108,6 +112,8 @@ class ListeningPanel(QWidget):
     editRequested = Signal()
     equipmentChanged = Signal()
     catClicked = Signal()
+    audioChanged = Signal()
+    imagesOffered = Signal(object)  # QMimeData dropped or pasted on the panel
     modeChosen = Signal(str)  # the user picked or typed a mode (to send to the radio)
 
     def __init__(self, checker: SpellChecker, parent=None) -> None:
@@ -126,8 +132,8 @@ class ListeningPanel(QWidget):
         self.radio = EquipmentCombo()
         self.antenna = EquipmentCombo()
         self.audio = QComboBox()
-        self.audio.addItem(self.tr("(recording arrives in a later version)"))
-        self.audio.setEnabled(False)
+        self.audio.setToolTip(self.tr("Audio input for recordings (⚙ → Audio has the test meter)"))
+        self.audio.activated.connect(lambda _i: self.audioChanged.emit())
         self.cat = QToolButton()
         self.cat.setObjectName("catIndicator")
         self.cat.setAutoRaise(True)
@@ -169,8 +175,14 @@ class ListeningPanel(QWidget):
         led_row.addWidget(self.freq, 1)
         led_row.addLayout(badges)
         self.freq.setFixedHeight(72)
+        self.record_button = TransportButton("record")
+        self.play_button = TransportButton("play")
+        display_row = QHBoxLayout()
+        display_row.addWidget(led_panel, 1)
+        display_row.addWidget(self.record_button)
+        display_row.addWidget(self.play_button)
         freq_row = QVBoxLayout()
-        freq_row.addWidget(led_panel)
+        freq_row.addLayout(display_row)
         self.smeter = SMeter()
         freq_row.addWidget(self.smeter)
         self.smeter.levelsChanged.connect(self._on_levels)
@@ -206,11 +218,13 @@ class ListeningPanel(QWidget):
         form.labelForField(station_row).setBuddy(self.station)
         form.labelForField(details).setBuddy(self.modulation)
 
-        attachments = QGroupBox(self.tr("Attachments"))
-        attachments.setEnabled(False)
-        attachments.setToolTip(self.tr("Recordings and images arrive in a later version."))
-        att_row = QHBoxLayout(attachments)
-        att_row.addWidget(QLabel(self.tr("Recordings and images arrive in a later version.")))
+        attachments = AttachmentsArea()
+        self.attachments = attachments
+        self.pending: list[PendingFile] = []  # new attachments, saved with the listening
+        self.saved: list[Attachment] = []  # attachments of the loaded listening
+        self.comments.imageReceived.connect(self.imagesOffered)
+        attachments.list.imagesDropped.connect(self.imagesOffered)
+        self.setAcceptDrops(True)
 
         self.discard_button = QPushButton(self.tr("Discard"))
         self.save_button = QPushButton(self.tr("Save  (Ctrl+Enter)"))
@@ -312,6 +326,52 @@ class ListeningPanel(QWidget):
         return {"s_now_db": round(lv.now, 1), "s_avg_db": round(lv.avg, 1),
                 "s_min_db": round(lv.min, 1), "s_peak_db": round(lv.peak, 1)}
 
+    # -- attachments -------------------------------------------------------------------
+    def set_audio_inputs(self, devices: list[tuple[str, str]], current: str) -> None:
+        """(description, id) pairs; '' = system default."""
+        self.audio.blockSignals(True)
+        self.audio.clear()
+        self.audio.addItem(self.tr("System default"), "")
+        for description, dev_id in devices:
+            self.audio.addItem(description, dev_id)
+        index = self.audio.findData(current)
+        self.audio.setCurrentIndex(max(0, index))
+        self.audio.blockSignals(False)
+
+    def entries(self, data_dir: Path) -> list[AttachmentEntry]:
+        entries: list[AttachmentEntry] = []
+        counts = {"audio": 0, "image": 0, "file": 0}
+        for att in self.saved:
+            counts[att.kind] += 1
+            entries.append(AttachmentEntry(att.kind, Path(data_dir) / att.rel_path, att.created_utc, att.duration_s,
+                                           att.label, counts[att.kind], attachment=att))
+        for f in self.pending:
+            counts[f.kind] += 1
+            entries.append(AttachmentEntry(f.kind, f.path, f.created_utc, f.duration_s, f.label, counts[f.kind],
+                                           pending=f))
+        return entries
+
+    def show_attachments(self, data_dir: Path) -> None:
+        self.attachments.set_entries(self.entries(data_dir))
+
+    def add_pending(self, files: list[PendingFile], data_dir: Path) -> None:
+        self.pending.extend(files)
+        self.show_attachments(data_dir)
+        self._mark_dirty()
+
+    def dragEnterEvent(self, event) -> None:  # noqa: N802
+        if has_attachable(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    dragMoveEvent = dragEnterEvent
+
+    def dropEvent(self, event) -> None:  # noqa: N802
+        if has_attachable(event.mimeData()):
+            self.imagesOffered.emit(event.mimeData())
+            event.acceptProposedAction()
+
     def set_mode(self, mode: str) -> None:
         self.mode = mode
         session_fields = mode != VIEWING
@@ -349,6 +409,7 @@ class ListeningPanel(QWidget):
             self.antenna.set_current_id(lst.antenna_id, antenna_name)
             self.location.set_current_id(location_id, location_name)
             self.modulation.touched = self.language.touched = True
+            self.pending = []
         finally:
             self._loading = False
         self.auto_timer.stop()
@@ -367,6 +428,8 @@ class ListeningPanel(QWidget):
             self.sinpo.set_value(None)
             self.comments.clear()
             self.modulation.touched = self.language.touched = False
+            self.pending = []
+            self.saved = []
         finally:
             self._loading = False
         self.dirty = False

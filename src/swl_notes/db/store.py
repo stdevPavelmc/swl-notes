@@ -12,6 +12,7 @@ from datetime import datetime
 
 from swl_notes.domain.bands import REGIONS, band_for
 from swl_notes.domain.formats import from_db, to_db
+from swl_notes.paths import ATTACHMENT_TAGS
 
 UNID = "UNID"
 
@@ -58,6 +59,7 @@ class Attachment:
     created_utc: datetime
     duration_s: float | None
     sample_rate: int | None
+    label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -354,6 +356,13 @@ class Store:
             "created_utc": to_db(created_utc), "duration_s": duration_s, "sample_rate": sample_rate,
         })
 
+    def get_attachment(self, attachment_id: int) -> Attachment | None:
+        row = self.conn.execute("SELECT * FROM attachment WHERE id = ?", (attachment_id,)).fetchone()
+        return _attachment(row) if row else None
+
+    def set_attachment_label(self, attachment_id: int, label: str | None) -> None:
+        self.conn.execute("UPDATE attachment SET label = ? WHERE id = ?", (label or None, attachment_id))
+
     def attachments(self, listening_id: int) -> list[Attachment]:
         rows = self.conn.execute(
             "SELECT * FROM attachment WHERE listening_id = ? ORDER BY created_utc, id", (listening_id,)
@@ -373,7 +382,7 @@ class Store:
 
     def next_attachment_index(self, listening_id: int, kind: str) -> int:
         """1 + the highest index used so far (``_rec3`` -> 4), so deleted numbers are never reused."""
-        tag = {"audio": "rec", "image": "img"}[kind]
+        tag = ATTACHMENT_TAGS[kind]
         rows = self.conn.execute(
             "SELECT rel_path FROM attachment WHERE listening_id = ? AND kind = ?", (listening_id, kind)
         ).fetchall()

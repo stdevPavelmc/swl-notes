@@ -105,6 +105,7 @@ class SpellTextEdit(QPlainTextEdit):
     """Plain-text comments editor. Enter = new line; Ctrl+Enter emits ``submitted``."""
 
     submitted = Signal()
+    imageReceived = Signal(object)  # QMimeData with an image pasted or dropped here
 
     def __init__(self, checker: SpellChecker, parent=None) -> None:
         super().__init__(parent)
@@ -123,6 +124,22 @@ class SpellTextEdit(QPlainTextEdit):
             self.submitted.emit()
             return
         super().keyPressEvent(event)
+
+    # Images pasted (Ctrl+V) or dropped on the comments become attachments, not text.
+    @staticmethod
+    def _image_mime(source) -> bool:
+        from swl_notes.ui.widgets.attachments import has_image
+
+        return has_image(source)
+
+    def canInsertFromMimeData(self, source) -> bool:  # noqa: N802
+        return self._image_mime(source) or super().canInsertFromMimeData(source)
+
+    def insertFromMimeData(self, source) -> None:  # noqa: N802
+        if self._image_mime(source):
+            self.imageReceived.emit(source)
+            return
+        super().insertFromMimeData(source)
 
     def misspelled_words(self) -> list[str]:
         found = []
