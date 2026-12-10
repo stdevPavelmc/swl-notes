@@ -23,12 +23,14 @@ from swl_notes.ui import theme
 from swl_notes.ui.fields import (
     AutoFillTimer,
     EditableCombo,
-    FrequencyEntry,
     ModeCombo,
     SinpoField,
     StationField,
 )
+from swl_notes.domain.smeter import Levels, suggested_sinpo_s
 from swl_notes.ui.spell import SpellChecker, SpellTextEdit
+from swl_notes.ui.widgets.frequency_display import FrequencyDisplay
+from swl_notes.ui.widgets.smeter import SMeter
 
 NEW, VIEWING, EDITING = "new", "viewing", "editing"
 
@@ -137,26 +139,35 @@ class ListeningPanel(QWidget):
         for combo in (self.location, self.radio, self.antenna):
             combo.activated.connect(lambda _i: self.equipmentChanged.emit())
 
-        # Frequency row (phase 4 replaces the entry with the LED display and adds the S-meter)
-        self.freq = FrequencyEntry()
+        # LED display with band and mode on its right, S-meter below.
+        self.freq = FrequencyDisplay()
         self.band_label = QLabel()
         self.mode_badge = QLabel()
+        led_panel = QFrame()
+        led_panel.setObjectName("ledPanel")
+        led_panel.setStyleSheet(
+            "#ledPanel { background: #050805; border-radius: 6px; }"
+            "#ledPanel QLabel { color: #3dff5a; border: 1px solid #1f5a2a; border-radius: 3px;"
+            " padding: 2px 6px; font-family: monospace; font-weight: bold; }"
+        )
         for badge in (self.band_label, self.mode_badge):
-            badge.setMinimumWidth(56)
+            badge.setMinimumWidth(64)
             badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            badge.setFrameShape(QFrame.Shape.StyledPanel)
-        freq_row = QHBoxLayout()
-        freq_label = QLabel(self.tr("Frequency (kHz)"))
-        freq_label.setBuddy(self.freq)
-        freq_row.addWidget(freq_label)
-        freq_row.addWidget(self.freq)
-        freq_row.addWidget(self.band_label)
-        freq_row.addWidget(self.mode_badge)
-        freq_row.addStretch(1)
-        self.smeter = QLabel(self.tr("S-meter: needs a radio with CAT"))
-        self.smeter.setEnabled(False)
-        self.smeter.setToolTip(self.tr("The signal meter works with radios that report their level by CAT."))
+        badges = QVBoxLayout()
+        badges.addStretch(1)
+        badges.addWidget(self.band_label)
+        badges.addWidget(self.mode_badge)
+        badges.addStretch(1)
+        led_row = QHBoxLayout(led_panel)
+        led_row.setContentsMargins(4, 4, 10, 4)
+        led_row.addWidget(self.freq, 1)
+        led_row.addLayout(badges)
+        self.freq.setFixedHeight(72)
+        freq_row = QVBoxLayout()
+        freq_row.addWidget(led_panel)
+        self.smeter = SMeter()
         freq_row.addWidget(self.smeter)
+        self.smeter.levelsChanged.connect(self._on_levels)
 
         # Listening data
         self.station = StationField()
@@ -219,7 +230,7 @@ class ListeningPanel(QWidget):
         self.freq.frequencyChanged.connect(self._on_frequency)
         self.station.candidateAccepted.connect(self.candidateAccepted)
         self.modulation.currentTextChanged.connect(lambda t: self.mode_badge.setText(t.strip()))
-        for signal in (self.freq.textEdited, self.station.lineEdit().textEdited, self.station.activated,
+        for signal in (self.freq.edited, self.station.lineEdit().textEdited, self.station.activated,
                        self.modulation.currentTextChanged, self.language.currentTextChanged,
                        self.sinpo.changed, self.comments.textChanged, self.radio.activated,
                        self.antenna.activated):
@@ -241,10 +252,23 @@ class ListeningPanel(QWidget):
             self.changed.emit()
 
     def _on_frequency(self, hz: int) -> None:
-        self.band_label.setText(band_for(hz, self.region).label if hz > 0 else "")
+        self.band_label.setText(band_for(hz, self.region).label if hz > 0 else "—")
+        self.smeter.reset()  # the 60 s average restarts on every frequency change
         self.frequencyChanged.emit(hz)
         if not self._loading:
             self.auto_timer.start()
+
+    def _on_levels(self, levels: Levels | None) -> None:
+        self.sinpo.set_suggested_s(suggested_sinpo_s(levels.avg) if levels else None)
+
+    def meter_values(self) -> dict:
+        """S-meter readings to store with the listening (live meter, new listenings only:
+        editing an old listening must not overwrite what was measured back then)."""
+        lv = self.smeter.levels() if self.smeter.available and self.mode != EDITING else None
+        if lv is None:
+            return {}
+        return {"s_now_db": round(lv.now, 1), "s_avg_db": round(lv.avg, 1),
+                "s_min_db": round(lv.min, 1), "s_peak_db": round(lv.peak, 1)}
 
     def set_mode(self, mode: str) -> None:
         self.mode = mode
@@ -264,6 +288,7 @@ class ListeningPanel(QWidget):
             "comments": self.comments.toPlainText().rstrip(),
             "radio_id": self.radio.current_id(),
             "antenna_id": self.antenna.current_id(),
+            **self.meter_values(),
         }
 
     def load(self, lst: Listening, radio_name: str | None = None, antenna_name: str | None = None,

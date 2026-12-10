@@ -7,6 +7,7 @@ import pytest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from swl_notes.db import Store, open_database
+from swl_notes.domain.formats import parse_khz
 from swl_notes.domain.sessions import Equipment, SessionService
 from swl_notes.ui import theme
 from swl_notes.ui.listening_panel import EDITING, NEW, VIEWING
@@ -55,8 +56,7 @@ def env(qapp, tmp_path, monkeypatch):
 
 def fill(window, khz: str, station: str = "", sinpo: str = "", comments: str = "", mode: str = "AM") -> None:
     panel = window.panel
-    panel.freq.setText(khz)
-    panel.freq.textEdited.emit(khz)
+    panel.freq.set_frequency_hz(parse_khz(khz), user=True)
     if station:
         panel.station.set_value(station)
     panel.modulation.set_value(mode)
@@ -90,7 +90,7 @@ def test_save_new_creates_session_and_listening(env):
     # Ready for the next one: same frequency and mode, empty data, not dirty.
     panel = window.panel
     assert panel.mode == NEW and not panel.dirty
-    assert panel.freq.text() == "5024.8" and panel.modulation.value() == "AM"
+    assert panel.freq.frequency_hz() == 5_024_800 and panel.modulation.value() == "AM"
     assert panel.comments.toPlainText() == "" and panel.sinpo.value() is None
     assert "Session d1, 21:00z   · active" in tree_labels(window)
     assert "5024.8 - Radio Rebelde" in tree_labels(window)

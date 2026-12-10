@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 3 terminadas**: ya se puede llevar un log a mano (sin CAT ni audio en la ventana). |
-| **Versión del documento** | 16 (2026-12-10) |
-| **Siguiente paso** | Fase 4 del plan (§11): display LED y medidor S |
+| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 4 terminadas**: log a mano con display LED y medidor S (el medidor se activa con CAT en la fase 5). |
+| **Versión del documento** | 17 (2026-12-10) |
+| **Siguiente paso** | Fase 5 del plan (§11): configuración y CAT |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
 Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
@@ -860,7 +860,7 @@ sus tests pasando en Docker.
 | **1. Prototipo de riesgos** ✅ | Cliente `rigctld` (gestionado y externo): leer y enviar frecuencia, modo y nivel. Grabación FLAC a 24 kHz con reducción desde 48 kHz. Scripts de prueba en línea de comandos | Con el FT-991A y el PL-880: tiempos CAT medidos, nivel S disponible sí/no, y una grabación FLAC sin artefactos |
 | **2. Datos y reglas** ✅ | Carpeta portable, SQLite y migraciones, plan de bandas, sesiones de 30 min, sugerencias de estación, papelera | Tests de bandas, sesiones (incluida la medianoche UTC) y sugerencias |
 | **3. Ventana principal** ✅ | Tema, árbol (etiquetas, orden, menús, buscador), los tres modos, estación, modo, idioma, SINPO, comentarios con ortografía; guardar, editar y eliminar | Se puede llevar un log completo **a mano**, sin CAT ni audio |
-| **4. Widgets propios** | Display LED (clic, rueda, teclado, acarreo) y medidor S (actual, media, mínimo y pico) | Tests de acarreo y préstamo; uso con ratón y teclado |
+| **4. Widgets propios** ✅ | Display LED (clic, rueda, teclado, acarreo) y medidor S (actual, media, mínimo y pico) | Tests de acarreo y préstamo; uso con ratón y teclado |
 | **5. Configuración y CAT** | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-991A, frecuencia y modo se sincronizan en ambos sentidos |
 | **6. Adjuntos** | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
 | **7. Exportación y copia** | CSV, ADIF (`.adi` / `.adx`), Human Text, portapapeles y copia `.zip` | Los exportes de una sesión de prueba coinciden con los ejemplos de §6 |
@@ -949,6 +949,24 @@ y con eso salieron limpias 10 de 10.
   medidor S lo sustituyen. Configuración, exportación, CAT y adjuntos aparecen desactivados con
   un tooltip, hasta sus fases.
 - 173 tests (28 de interfaz, sin pantalla), también en el build de Docker.
+
+**Fase 4 — resultado (2026-12-10):** `ui/widgets/` y `domain/smeter.py`.
+- **Display LED** de 10 dígitos (hasta 9,999 GHz) dibujado con QPainter, con la geometría del
+  mockup; ceros a la izquierda apagados. Clic en la mitad superior/inferior de un dígito = ±1 (con
+  resaltado ▲/▼ al pasar el ratón), rueda = ±1 por muesca (acumula medias muescas del touchpad),
+  ←/→ eligen dígito (subrayado), ↑/↓ y RePág/AvPág lo cambian. Escribir una cifra o hacer doble
+  clic abre la entrada en kHz (Enter acepta, Esc cancela); el doble clic deshace el paso del
+  primer clic. El acarreo y el préstamo salen solos al sumar ±10ⁿ al valor; los límites (0 Hz y
+  el máximo, o el rango del radio con `set_range`) se respetan.
+- Banda y modo como insignias verdes a la derecha del display.
+- **Medidor S** bajo el display: escala S1…S9 en la mitad izquierda y +10…+60 dB (zona roja) en la
+  derecha; barra fina del nivel actual sobre la media de 60 s, marcas de mínimo y pico, y el
+  resumen "ahora · media 60 s · mín · pico". La ventana de 60 s se reinicia al cambiar de
+  frecuencia. Sin nivel por CAT se ve desactivado con un tooltip (siempre, hasta la fase 5).
+- La media sugiere la **S del SINPO** (≥S9+10 → 5, S8–S9 → 4, S6–S7 → 3, S4–S5 → 2, ≤S3 → 1) en
+  gris; si se deja vacía y se rellenan I N P O, se usa la sugerida. Las lecturas se guardan con
+  las escuchas nuevas, pero no al editar una antigua.
+- 209 tests (36 nuevos de widgets), también en el build de Docker.
 
 ---
 

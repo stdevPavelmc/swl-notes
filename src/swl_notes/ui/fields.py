@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QCoreApplication, QRegularExpression, Qt, QTimer, Signal
-from PySide6.QtGui import QFont, QRegularExpressionValidator
+from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from swl_notes.cat.modes import SWL_MODES
 from swl_notes.db.store import UNID, StationCandidate
-from swl_notes.domain.formats import format_khz, parse_khz
+from swl_notes.domain.formats import format_khz
 from swl_notes.ui import theme
 
 AUTO_FILL_DELAY_MS = 400
@@ -38,35 +38,6 @@ def default_languages() -> tuple[str, ...]:
         QCoreApplication.translate("Languages", "Korean"),
         QCoreApplication.translate("Languages", "Japanese"),
     )
-
-
-class FrequencyEntry(QLineEdit):
-    """kHz entry. Temporary: phase 4 replaces it with the 7-segment LED display.
-
-    Emits ``frequencyChanged(hz)`` (0 when the text is not a valid frequency).
-    """
-
-    frequencyChanged = Signal(int)
-
-    def __init__(self, parent=None) -> None:
-        super().__init__(parent)
-        self.setValidator(QRegularExpressionValidator(QRegularExpression(r"^\d{1,7}([.,]\d{0,3})?$"), self))
-        self.setPlaceholderText(self.tr("kHz"))
-        font = QFont(self.font())
-        font.setPointSizeF(font.pointSizeF() * 1.8)
-        font.setBold(True)
-        self.setFont(font)
-        self.setMaximumWidth(260)
-        self.textChanged.connect(lambda _t: self.frequencyChanged.emit(self.frequency_hz()))
-
-    def frequency_hz(self) -> int:
-        try:
-            return parse_khz(self.text())
-        except ValueError:
-            return 0
-
-    def set_frequency_hz(self, hz: int) -> None:
-        self.setText(format_khz(hz) if hz else "")
 
 
 class StationField(QComboBox):
@@ -245,14 +216,16 @@ class SinpoField(QWidget):
     def set_suggested_s(self, digit: int | None) -> None:
         """Grey suggestion for S from the S-meter (phase 4); never overrides a typed digit."""
         self._suggested_s = digit
-        if digit and not self.boxes[0].text():
-            self.boxes[0].setPlaceholderText(str(digit))
+        self.boxes[0].setPlaceholderText(str(digit) if digit else "")
+        self.boxes[0].setToolTip(self.tr("Suggested from the S-meter 60 s average") if digit else "")
 
     def value(self) -> str | None:
         """``"44344"``, None if empty. Raises ValueError if only partly filled."""
         digits = [b.text() for b in self.boxes]
         if not any(digits):
             return None
+        if not digits[0] and self._suggested_s and all(digits[1:]):
+            digits[0] = str(self._suggested_s)  # accept the meter's suggestion
         if not all(digits):
             raise ValueError("incomplete SINPO")
         return "".join(digits)
