@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 from importlib import resources
@@ -11,6 +12,9 @@ from PySide6.QtCore import QLibraryInfo, QLocale, Qt, QTranslator
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow
 
 from swl_notes import __version__
+from swl_notes.db import Store, open_database
+from swl_notes.domain.sessions import SessionService
+from swl_notes.paths import DB_NAME, ensure_data_dir, resolve_data_dir
 
 APP_NAME = "SWL Notes"
 APP_ID = "swl-notes"
@@ -80,8 +84,25 @@ def create_application(argv: list[str]) -> QApplication:
     return app
 
 
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog=APP_ID, description="Shortwave listening logbook.")
+    parser.add_argument("--data-dir", help="portable data folder (default: $SWL_NOTES_DIR or ~/.local/share/swl-notes)")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    args, _qt_args = parser.parse_known_args(argv[1:])  # Qt options (-style, …) pass through
+    return args
+
+
 def main(argv: list[str] | None = None) -> int:
-    app = create_application(sys.argv if argv is None else argv)
+    argv = sys.argv if argv is None else argv
+    args = parse_args(argv)
+    app = create_application(argv)
+    data_dir = ensure_data_dir(resolve_data_dir(args.data_dir))
+    conn = open_database(data_dir / DB_NAME, os.environ.get("SWL_NOTES_LANG", DEFAULT_LANGUAGE))
+    sessions = SessionService(Store(conn))
+    app.aboutToQuit.connect(sessions.cleanup_on_exit)
     window = MainWindow()
     window.show()
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        conn.close()

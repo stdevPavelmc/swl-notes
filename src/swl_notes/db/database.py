@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Open the database and bring its schema up to date (``PRAGMA user_version``)."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable
+from pathlib import Path
+
+# Default antenna names by interface language (IDEA.md §4.10). Only used when the database is created.
+DEFAULT_ANTENNAS = {
+    "en": ("Built-in telescopic", "Long wire"),
+    "es": ("Telescópica integrada", "Hilo largo"),
+}
+
+DEFAULT_SETTINGS = {
+    "theme": "system",
+    "rec_max_seconds": "120",
+    "rec_sample_rate": "24000",
+    "station_tolerance_khz": "5",
+    "session_gap_minutes": "30",
+}
+
+SCHEMA_V1 = """
+CREATE TABLE operator (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    first_name  TEXT NOT NULL DEFAULT '',
+    last_name   TEXT NOT NULL DEFAULT '',
+    callsign    TEXT NOT NULL DEFAULT '',
+    ui_language TEXT NOT NULL DEFAULT 'en'
+);
+
+CREATE TABLE location (
+    id           INTEGER PRIMARY KEY,
+    name         TEXT NOT NULL,
+    country      TEXT NOT NULL DEFAULT '',
+    province     TEXT NOT NULL DEFAULT '',
+    city         TEXT NOT NULL DEFAULT '',
+    grid_locator TEXT,
+    archived     INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE radio (
+    id                  INTEGER PRIMARY KEY,
+    name                TEXT NOT NULL,
+    has_cat             INTEGER NOT NULL DEFAULT 0,
+    cat_backend         TEXT NOT NULL DEFAULT 'managed' CHECK (cat_backend IN ('managed', 'external')),
+    hamlib_model        INTEGER,
+    serial_port         TEXT,
+    baud                INTEGER,
+    data_bits           INTEGER,
+    stop_bits           INTEGER,
+    parity              TEXT,
+    handshake           TEXT,
+    civ_address         TEXT,
+    rigctld_host        TEXT NOT NULL DEFAULT '127.0.0.1',
+    rigctld_port        INTEGER NOT NULL DEFAULT 4532,
+    poll_freq_ms        INTEGER NOT NULL DEFAULT 250,
+    poll_level_ms       INTEGER NOT NULL DEFAULT 250,
+    debounce_ms         INTEGER NOT NULL DEFAULT 150,
+    timeout_ms          INTEGER NOT NULL DEFAULT 1000,
+    retry               INTEGER NOT NULL DEFAULT 2,
+    write_delay_ms      INTEGER NOT NULL DEFAULT 0,
+    post_write_delay_ms INTEGER NOT NULL DEFAULT 0,
+    archived            INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE antenna (
+    id       INTEGER PRIMARY KEY,
+    name     TEXT NOT NULL,
+    notes    TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE setting (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE session (
+    id          INTEGER PRIMARY KEY,
+    started_utc TEXT NOT NULL,
+    location_id INTEGER REFERENCES location(id),
+    radio_id    INTEGER REFERENCES radio(id),
+    antenna_id  INTEGER REFERENCES antenna(id),
+    audio_input TEXT,
+    forced      INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX session_started ON session(started_utc);
+
+CREATE TABLE listening (
+    id             INTEGER PRIMARY KEY,
+    session_id     INTEGER NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+    created_utc    TEXT NOT NULL,
+    updated_utc    TEXT,
+    freq_hz        INTEGER NOT NULL CHECK (freq_hz > 0),
+    band           TEXT NOT NULL,
+    mode           TEXT NOT NULL DEFAULT '',
+    station        TEXT NOT NULL DEFAULT 'UNID',
+    language       TEXT NOT NULL DEFAULT '',
+    radio_id       INTEGER REFERENCES radio(id),
+    antenna_id     INTEGER REFERENCES antenna(id),
+    s_avg_db       REAL,
+    s_now_db       REAL,
+    s_min_db       REAL,
+    s_peak_db      REAL,
+    sinpo          TEXT CHECK (sinpo IS NULL OR (length(sinpo) = 5 AND sinpo GLOB '[1-5][1-5][1-5][1-5][1-5]')),
+    comments       TEXT NOT NULL DEFAULT '',
+    copied_from_id INTEGER REFERENCES listening(id) ON DELETE SET NULL
+);
+CREATE INDEX listening_freq ON listening(freq_hz);
+CREATE INDEX listening_session ON listening(session_id, created_utc);
+CREATE INDEX listening_created ON listening(created_utc);
+
+CREATE TABLE attachment (
+    id           INTEGER PRIMARY KEY,
+    listening_id INTEGER NOT NULL REFERENCES listening(id) ON DELETE CASCADE,
+    kind         TEXT NOT NULL CHECK (kind IN ('audio', 'image')),
+    rel_path     TEXT NOT NULL UNIQUE,
+    created_utc  TEXT NOT NULL,
+    duration_s   REAL,
+    sample_rate  INTEGER
+);
+CREATE INDEX attachment_listening ON attachment(listening_id);
+"""
+
+
+def _execute_script(conn: sqlite3.Connection, script: str) -> None:
+    # Not executescript(): it would COMMIT the migration's open transaction first.
+    for statement in script.split(";"):
+        if statement.strip():
+            conn.execute(statement)
+
+
+def _migrate_v1(conn: sqlite3.Connection, language: str) -> None:
+    _execute_script(conn, SCHEMA_V1)
+    conn.execute("INSERT INTO operator (id, ui_language) VALUES (1, ?)", (language,))
+    conn.executemany("INSERT INTO setting (key, value) VALUES (?, ?)", DEFAULT_SETTINGS.items())
+    names = DEFAULT_ANTENNAS.get(language, DEFAULT_ANTENNAS["en"])
+    conn.executemany("INSERT INTO antenna (name) VALUES (?)", [(n,) for n in names])
+
+
+def _migrate_v2(conn: sqlite3.Connection, language: str) -> None:
+    # ITU region of the listener (IDEA.md §5.2); 'extended' = widest edges of all regions.
+    conn.execute(
+        "ALTER TABLE operator ADD COLUMN itu_region TEXT NOT NULL DEFAULT 'extended' "
+        "CHECK (itu_region IN ('1', '2', '3', 'extended'))"
+    )
+
+
+# Index i holds the step from user_version i to i + 1. Never edit a released step: append a new one.
+MIGRATIONS: list[Callable[[sqlite3.Connection, str], None]] = [_migrate_v1, _migrate_v2]
+SCHEMA_VERSION = len(MIGRATIONS)
+
+
+def migrate(conn: sqlite3.Connection, language: str = "en") -> int:
+    """Apply pending migrations, each in its own transaction. Returns the final version."""
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version > SCHEMA_VERSION:
+        raise RuntimeError(
+            f"the database was created by a newer SWL Notes (schema {version}, this version knows {SCHEMA_VERSION})"
+        )
+    while version < SCHEMA_VERSION:
+        with conn:
+            conn.execute("BEGIN")
+            MIGRATIONS[version](conn, language)
+            version += 1
+            conn.execute(f"PRAGMA user_version = {version}")
+    return version
+
+
+def open_database(path: str | Path, language: str = "en") -> sqlite3.Connection:
+    """Open (creating if needed) and migrate the database at ``path`` (``:memory:`` allowed)."""
+    conn = sqlite3.connect(str(path), isolation_level=None)  # explicit transactions only
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    migrate(conn, language)
+    return conn

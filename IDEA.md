@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 y 1 terminadas** (esqueleto, `.deb`, cliente CAT y grabación FLAC). |
-| **Versión del documento** | 14 (2026-12-10) |
-| **Siguiente paso** | Fase 2 del plan (§11) |
+| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0, 1 y 2 terminadas** (esqueleto, `.deb`, CAT, grabación FLAC, datos y reglas). |
+| **Versión del documento** | 15 (2026-12-10) |
+| **Siguiente paso** | Fase 3 del plan (§11): ventana principal |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
 Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
@@ -316,7 +316,7 @@ desplegables, pero las escuchas antiguas lo conservan.
 
 | Pestaña | Contenido |
 |---|---|
-| **Radioescucha** | Nombre, apellidos, indicativo (opcional) e **idioma de la interfaz** (§4.12) |
+| **Radioescucha** | Nombre, apellidos, indicativo (opcional), **región UIT** (1, 2, 3 o *Extendido*, por defecto *Extendido*, con tooltip; §5.2) e **idioma de la interfaz** (§4.12) |
 | **Perfiles de escucha** | Nombre, país, provincia, ciudad y Grid Locator opcional (formato `AA00aa` validado) |
 | **Radios** | Nombre y casilla *Soporta CAT*. Con CAT: conexión (`rigctld` propio o externo), parámetros y tiempos (§7.2), y botón **Probar conexión** |
 | **Antenas** | Lista. Por defecto: *Telescópica integrada* e *Hilo largo* |
@@ -398,6 +398,46 @@ La banda de cada escucha se calcula a partir de su frecuencia, en este orden:
 2. **Bandas de radioaficionado**: 160m … 10m, 6m, 2m y 70cm.
 3. Si no encaja en ninguna: **Utilitaria**, con su rango en MHz.
 
+**Región UIT.** Los límites dependen de la región del radioescucha, que se elige en
+⚙ → Radioescucha: **Región 1** (Europa, África, Oriente Medio), **Región 2** (América), **Región 3**
+(Asia y Oceanía) o **Extendido**. *Extendido* es la opción por defecto: para cada banda toma los
+límites más amplios de las tres regiones, así que reconoce todas las bandas estén donde estén.
+
+> Tooltip de *Extendido*: "Usa los límites más amplios de las tres regiones UIT, para que se
+> reconozcan todas las bandas, también las que no existen en tu región (por ejemplo, onda larga en
+> América). A cambio, algunas frecuencias pueden quedar en una banda que en tu región no les
+> corresponde, como 7250 kHz, que se clasifica como 41m aunque en la Región 2 es radioaficionado."
+
+Al cambiar de región se **recalcula la banda de todas las escuchas guardadas**, y el árbol se
+reorganiza en consecuencia.
+
+Radiodifusión según el Reglamento de Radiocomunicaciones de la UIT (art. 5); radioaficionado según
+los planes de banda de la IARU de cada región. Si una frecuencia cae en las dos, gana la de
+radiodifusión. Límites en kHz (ambos incluidos); "—" significa que la banda no existe en esa región.
+
+| Banda | Región 1 | Región 2 | Región 3 | Extendido |
+|---|---|---|---|---|
+| LW | 148,5–283,5 | — | — | 148,5–283,5 |
+| MW | 526,5–1606,5 | 525–1705 | 526,5–1606,5 | 525–1705 |
+| 120m | 2300–2498 | 2300–2495 | 2300–2498 | 2300–2498 |
+| 75m | 3950–4000 | — | 3900–4000 | 3900–4000 |
+| 41m | 7200–7450 | 7300–7400 | 7200–7450 | 7200–7450 |
+| FM | 87,5–108 MHz | 88–108 MHz | 76–108 MHz | 76–108 MHz |
+| 90m, 60m, 49m, 31m, 25m, 22m, 19m, 16m, 15m, 13m, 11m | iguales en las tres regiones: 3200–3400, 4750–5060, 5900–6200, 9400–9900, 11600–12100, 13570–13870, 15100–15800, 17480–17900, 18900–19020, 21450–21850, 25670–26100 | | | |
+| 160m (radioaf.) | 1810–2000 | 1800–2000 | 1800–2000 | 1800–2000 |
+| 80m | 3500–3800 | 3500–4000 | 3500–3900 | 3500–4000 |
+| 60m | 5351,5–5366,5 | 5330–5410 | 5351,5–5366,5 | 5330–5410 |
+| 40m | 7000–7200 | 7000–7300 | 7000–7200 | 7000–7300 |
+| 6m | 50–52 MHz | 50–54 MHz | 50–54 MHz | 50–54 MHz |
+| 2m | 144–146 MHz | 144–148 MHz | 144–148 MHz | 144–148 MHz |
+| 70cm | 430–440 MHz | 420–450 MHz | 430–440 MHz | 420–450 MHz |
+| 30m, 20m, 17m, 15m, 12m, 10m | iguales: 10100–10150, 14000–14350, 18068–18168, 21000–21450, 24890–24990, 28000–29700 | | | |
+
+- Se guarda un **código** de banda y el árbol muestra su **etiqueta**. En radiodifusión coinciden
+  (`49m`). Las de radioaficionado llevan el sufijo `-ham` en el código (`40m-ham`), porque 60m y 15m
+  existen en los dos planes; la etiqueta es la misma (`40m`).
+- Utilitaria: tramos de 1 MHz, con código y etiqueta `4-5MHz`.
+
 ### 5.3 Formatos de frecuencia y hora
 
 | Dato | Formato | Ejemplos |
@@ -414,6 +454,11 @@ La banda de cada escucha se calcula a partir de su frecuencia, en este orden:
   por defecto es **Cancelar**.
 - Los archivos de grabaciones e imágenes van a la **papelera del sistema**, no se borran
   definitivamente.
+- Una sesión que se queda sin escuchas por una eliminación se elimina también, y la confirmación la
+  cuenta.
+- Primero se borran los registros y después se mueven los archivos. Si alguno no se puede mover a la
+  papelera, se queda en su sitio y se avisa: nunca queda una escucha apuntando a un archivo que ya no
+  existe.
 
 ---
 
@@ -636,7 +681,8 @@ swl-notes/
 ├── mockup/               # mockups HTML y PNG
 ├── tests/
 └── src/swl_notes/
-    ├── app.py            # arranque, rutas de datos, idioma, tema
+    ├── app.py            # arranque, idioma, tema
+    ├── paths.py          # carpeta de datos (--data-dir, SWL_NOTES_DIR, XDG) y rutas de adjuntos
     ├── db/               # esquema, migraciones, repositorios
     ├── domain/           # sesiones, plan de bandas, sugerencias de estación
     ├── cat/              # cliente rigctld, gestor del proceso, sondeo
@@ -676,7 +722,8 @@ se guarda dentro de la propia base de datos, así que no se usa `~/.config`.
 ### 8.2 Modelo de datos
 
 ```
-operator    (id=1, first_name, last_name, callsign, ui_language)
+operator    (id=1, first_name, last_name, callsign, ui_language,
+             itu_region ['1'|'2'|'3'|'extended'])               -- migración v2
 location    (id, name, country, province, city, grid_locator?, archived)
 radio       (id, name, has_cat,
              cat_backend ['managed'|'external'],
@@ -808,7 +855,7 @@ sus tests pasando en Docker.
 |---|---|---|
 | **0. Esqueleto y build** ✅ | `git init`, `LICENSE`, estructura de §7.4, `pyproject.toml`, `debian/`, Dockerfile, Makefile, `.desktop` e icono provisional | `make` genera un `.deb` que pasa `lintian`, y `sudo make install` instala una ventana vacía "SWL Notes" que aparece en el menú |
 | **1. Prototipo de riesgos** ✅ | Cliente `rigctld` (gestionado y externo): leer y enviar frecuencia, modo y nivel. Grabación FLAC a 24 kHz con reducción desde 48 kHz. Scripts de prueba en línea de comandos | Con el FT-991A y el PL-880: tiempos CAT medidos, nivel S disponible sí/no, y una grabación FLAC sin artefactos |
-| **2. Datos y reglas** | Carpeta portable, SQLite y migraciones, plan de bandas, sesiones de 30 min, sugerencias de estación, papelera | Tests de bandas, sesiones (incluida la medianoche UTC) y sugerencias |
+| **2. Datos y reglas** ✅ | Carpeta portable, SQLite y migraciones, plan de bandas, sesiones de 30 min, sugerencias de estación, papelera | Tests de bandas, sesiones (incluida la medianoche UTC) y sugerencias |
 | **3. Ventana principal** | Tema, árbol (etiquetas, orden, menús, buscador), los tres modos, estación, modo, idioma, SINPO, comentarios con ortografía; guardar, editar y eliminar | Se puede llevar un log completo **a mano**, sin CAT ni audio |
 | **4. Widgets propios** | Display LED (clic, rueda, teclado, acarreo) y medidor S (actual, media, mínimo y pico) | Tests de acarreo y préstamo; uso con ratón y teclado |
 | **5. Configuración y CAT** | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-991A, frecuencia y modo se sincronizan en ambos sentidos |
@@ -859,6 +906,23 @@ PipeWire, este micrófono suelta a veces **un chasquido a fondo de escala en los
 ~300 ms**: 2 de 4 grabaciones lo tenían. Por eso el grabador **descarta los primeros 350 ms**,
 y con eso salieron limpias 10 de 10.
 
+**Fase 2 — resultado (2026-12-10):**
+- `paths.py`: carpeta de datos (`--data-dir`, luego `SWL_NOTES_DIR`, luego
+  `$XDG_DATA_HOME/swl-notes`) y rutas de adjuntos `multimedia/AAAA/MM/DD/L000123_rec1.flac`. Los
+  números de adjunto no se reutilizan aunque se borre uno.
+- `db/`: esquema de §8.2 (v1, y v2 con la región UIT), con migraciones por `PRAGMA user_version`, cada una en su
+  transacción. Una base de datos de una versión más nueva se rechaza. Al crearla se siembran el
+  operador, los ajustes por defecto y las dos antenas, en el idioma de la interfaz. Restricciones en
+  la propia base de datos: SINPO de 5 dígitos 1–5, frecuencia positiva y tipo de adjunto.
+- `domain/`: plan de bandas, formatos de kHz y hora, sesiones automáticas (hueco configurable,
+  sesión forzada, limpieza de forzadas vacías al salir, aviso de cierre a 5 min), sugerencias de
+  estación, modo e idioma, y eliminación con resumen y papelera.
+- La app ya abre o crea la base de datos al arrancar.
+- Región UIT configurable (1, 2, 3 o Extendido), con recálculo de las bandas guardadas.
+- 149 tests en total. Cubren la medianoche UTC y el cambio de año (una sesión 2026-12-31 23:50 →
+  2027-01-01 00:10 queda en `d31, 23:50z`), que editar no reactiva una sesión, el orden de las
+  sugerencias y la papelera real de Qt.
+
 ---
 
 ## Anexo A — Registro de decisiones
@@ -900,6 +964,8 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 31 | Mockup de la interfaz aprobado | `mockup/` |
 | 32 | Tema: seguir el sistema (por defecto), claro u oscuro | §4.11 |
 | 33 | Sin CMake: `pyproject.toml` + empaquetado Debian estándar (debhelper + dh-python), manteniendo `make && sudo make install` | §9 |
+| 34 | Límites de banda según la región UIT del radioescucha (1, 2, 3 o *Extendido*, que es la unión de las tres y el valor por defecto); al cambiarla se recalculan las bandas guardadas. Códigos `-ham` y tramos utilitarios `4-5MHz` | §5.2 |
+| 35 | Papelera con `QFile.moveToTrash` de Qt, sin dependencias nuevas | §5.4 |
 
 ---
 
