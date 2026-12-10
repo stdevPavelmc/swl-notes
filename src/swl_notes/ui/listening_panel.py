@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -106,6 +107,8 @@ class ListeningPanel(QWidget):
     discardRequested = Signal()
     editRequested = Signal()
     equipmentChanged = Signal()
+    catClicked = Signal()
+    modeChosen = Signal(str)  # the user picked or typed a mode (to send to the radio)
 
     def __init__(self, checker: SpellChecker, parent=None) -> None:
         super().__init__(parent)
@@ -125,9 +128,12 @@ class ListeningPanel(QWidget):
         self.audio = QComboBox()
         self.audio.addItem(self.tr("(recording arrives in a later version)"))
         self.audio.setEnabled(False)
-        self.cat = QLabel(self.tr("● CAT"))
-        self.cat.setEnabled(False)
-        self.cat.setToolTip(self.tr("CAT control arrives in a later version."))
+        self.cat = QToolButton()
+        self.cat.setObjectName("catIndicator")
+        self.cat.setAutoRaise(True)
+        self.cat.setText(self.tr("● CAT"))
+        self.cat.clicked.connect(self.catClicked)
+        self.set_cat_state("off")
         equipment = QHBoxLayout()
         for text, widget in ((self.tr("Location"), self.location), (self.tr("Radio"), self.radio),
                              (self.tr("Antenna"), self.antenna), (self.tr("Audio rec"), self.audio)):
@@ -230,6 +236,8 @@ class ListeningPanel(QWidget):
         self.freq.frequencyChanged.connect(self._on_frequency)
         self.station.candidateAccepted.connect(self.candidateAccepted)
         self.modulation.currentTextChanged.connect(lambda t: self.mode_badge.setText(t.strip()))
+        self.modulation.activated.connect(lambda _i: self.modeChosen.emit(self.modulation.value()))
+        self.modulation.lineEdit().editingFinished.connect(self._mode_typed)
         for signal in (self.freq.edited, self.station.lineEdit().textEdited, self.station.activated,
                        self.modulation.currentTextChanged, self.language.currentTextChanged,
                        self.sinpo.changed, self.comments.textChanged, self.radio.activated,
@@ -257,6 +265,40 @@ class ListeningPanel(QWidget):
         self.frequencyChanged.emit(hz)
         if not self._loading:
             self.auto_timer.start()
+
+    def _mode_typed(self) -> None:
+        if self.modulation.touched and not self._loading:
+            self.modeChosen.emit(self.modulation.value())
+
+    # -- CAT --------------------------------------------------------------------------
+    CAT_COLORS = {"connected": "#34a853", "connecting": "#f9ab00", "error": "#e53935"}
+
+    def set_cat_state(self, state: str, detail: str = "", radio: str = "") -> None:
+        """Indicator: green = connected, amber = connecting, red = error (click retries), grey = no CAT."""
+        color = self.CAT_COLORS.get(state)
+        self.cat.setEnabled(state != "off")
+        self.cat.setStyleSheet(f"#catIndicator {{ color: {color}; font-weight: bold; }}" if color else "")
+        self.cat.setCursor(Qt.CursorShape.PointingHandCursor if state == "error" else Qt.CursorShape.ArrowCursor)
+        tips = {
+            "off": self.tr("This radio has no CAT control."),
+            "connecting": self.tr("Connecting to {radio}…"),
+            "connected": self.tr("CAT connected to {radio}."),
+            "error": self.tr("CAT error with {radio}: {detail}\nRetrying automatically; click to retry now."),
+        }
+        self.cat.setToolTip(tips.get(state, "").format(radio=radio, detail=detail))
+
+    def apply_radio_frequency(self, hz: int) -> None:
+        """Frequency read from the radio: not a user edit (does not mark changes), but auto-fill runs."""
+        self.freq.set_frequency_hz(hz)
+
+    def apply_radio_mode(self, mode: str) -> None:
+        if mode == self.modulation.value():
+            return
+        self._loading = True
+        try:
+            self.modulation.set_value(mode)
+        finally:
+            self._loading = False
 
     def _on_levels(self, levels: Levels | None) -> None:
         self.sinpo.set_suggested_s(suggested_sinpo_s(levels.avg) if levels else None)

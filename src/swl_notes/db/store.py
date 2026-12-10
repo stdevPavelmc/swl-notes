@@ -184,6 +184,34 @@ class Store:
         where = "" if include_archived else "WHERE archived = 0"
         return self.conn.execute(f"SELECT * FROM {table} {where} ORDER BY name COLLATE NOCASE").fetchall()
 
+    ITEM_COLUMNS = {
+        "location": {"name", "country", "province", "city", "grid_locator", "archived"},
+        "radio": {"name", "has_cat", "cat_backend", "hamlib_model", "serial_port", "baud", "data_bits",
+                  "stop_bits", "parity", "handshake", "civ_address", "rigctld_host", "rigctld_port",
+                  "poll_freq_ms", "poll_level_ms", "debounce_ms", "timeout_ms", "retry",
+                  "write_delay_ms", "post_write_delay_ms", "archived"},
+        "antenna": {"name", "notes", "archived"},
+    }
+
+    def get_item(self, table: str, item_id: int) -> sqlite3.Row | None:
+        if table not in self.ITEM_COLUMNS:
+            raise ValueError(table)
+        return self.conn.execute(f"SELECT * FROM {table} WHERE id = ?", (item_id,)).fetchone()
+
+    def save_item(self, table: str, item_id: int | None, values: dict) -> int:
+        """Insert (``item_id`` None) or update a location, radio or antenna. Returns its id."""
+        if table not in self.ITEM_COLUMNS:
+            raise ValueError(table)
+        unknown = set(values) - self.ITEM_COLUMNS[table]
+        if unknown:
+            raise ValueError(f"unknown {table} fields: {unknown}")
+        if item_id is None:
+            return self._insert(table, values)
+        if values:
+            sets = ", ".join(f"{k} = ?" for k in values)
+            self.conn.execute(f"UPDATE {table} SET {sets} WHERE id = ?", (*values.values(), item_id))
+        return item_id
+
     def set_archived(self, table: str, item_id: int, archived: bool = True) -> None:
         if table not in {"location", "radio", "antenna"}:
             raise ValueError(table)

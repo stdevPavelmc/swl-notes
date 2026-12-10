@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The hamlib model catalogue (from ``rigctl -l``) and the serial ports of this machine."""
+
+from __future__ import annotations
+
+import glob
+import os
+import shutil
+import subprocess
+from dataclasses import dataclass
+from functools import lru_cache
+
+
+@dataclass(frozen=True)
+class HamlibModel:
+    number: int
+    manufacturer: str
+    model: str
+    status: str
+
+    @property
+    def label(self) -> str:
+        name = f"{self.manufacturer} {self.model}".strip()
+        return f"{name} ({self.number})"
+
+
+def parse_rigctl_list(text: str) -> list[HamlibModel]:
+    """Parse ``rigctl -l``. Columns are fixed width, located from the header line."""
+    lines = text.splitlines()
+    header = next((ln for ln in lines if "Rig #" in ln and "Mfg" in ln), None)
+    if header is None:
+        return []
+    c_mfg, c_model, c_version, c_status = (header.index(h) for h in ("Mfg", "Model", "Version", "Status"))
+    c_macro = header.find("Macro")
+    models = []
+    for line in lines:
+        if line is header or not line[:c_mfg].strip().isdigit():
+            continue
+        models.append(HamlibModel(
+            number=int(line[:c_mfg]),
+            manufacturer=line[c_mfg:c_model].strip(),
+            model=line[c_model:c_version].strip(),
+            status=line[c_status:c_macro if c_macro > 0 else None].strip(),
+        ))
+    return models
+
+
+@lru_cache(maxsize=1)
+def hamlib_models() -> tuple[HamlibModel, ...]:
+    """All models known to the installed hamlib (empty if rigctl is missing)."""
+    exe = shutil.which("rigctl")
+    if not exe:
+        return ()
+    try:
+        out = subprocess.run([exe, "-l"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ()
+    return tuple(parse_rigctl_list(out))
+
+
+def serial_ports(dev: str = "/dev") -> list[str]:
+    """Likely serial ports: stable names first (udev symlinks such as /dev/ft991a, by-id), then ttyUSB/ACM."""
+    found: list[str] = []
+    try:
+        for name in sorted(os.listdir(dev)):
+            path = os.path.join(dev, name)
+            if os.path.islink(path) and os.path.basename(os.path.realpath(path)).startswith(("ttyUSB", "ttyACM")):
+                found.append(path)
+    except OSError:
+        pass
+    found += sorted(glob.glob(os.path.join(dev, "serial", "by-id", "*")))
+    found += sorted(glob.glob(os.path.join(dev, "ttyUSB*")) + glob.glob(os.path.join(dev, "ttyACM*")))
+    return list(dict.fromkeys(found))

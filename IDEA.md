@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 4 terminadas**: log a mano con display LED y medidor S (el medidor se activa con CAT en la fase 5). |
-| **Versión del documento** | 17 (2026-12-10) |
-| **Siguiente paso** | Fase 5 del plan (§11): configuración y CAT |
+| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 5 terminadas**: configuración completa, asistente de primer arranque y CAT en vivo (sin adjuntos ni exportación todavía). |
+| **Versión del documento** | 18 (2026-12-10) |
+| **Siguiente paso** | Fase 6 del plan (§11): adjuntos (grabación e imágenes) |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
 Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
@@ -165,6 +165,11 @@ Al guardar desde **Viendo**:
 Al cargar una escucha del árbol con CAT conectado, el radio **se sintoniza** en su frecuencia y modo.
 Si hay una grabación en curso, se pregunta antes de cambiar.
 
+Sincronización CAT por modo: en *Nueva escucha* y *Viendo*, el display sigue al radio y el radio
+sigue al display (frecuencia y modo). En *Editando* la escucha antigua queda **desacoplada** del
+radio: girar el dial no cambia lo que se está corrigiendo. El CAT siempre usa el radio **en uso**
+(el recordado en la fila de equipo), no el de la escucha que se está viendo.
+
 ### 4.4 Árbol de sesiones
 
 Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
@@ -243,16 +248,34 @@ Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
 
 **SINPO** (siempre visible, con o sin CAT)
 
-- Cinco casillas del 1 al 5, validadas, con leyenda **S I N P O** y un botón ⓘ con la explicación:
-  *S Señal · I Interferencia · N Ruido · P Propagación · O Calidad general (5 = excelente … 1 = inutilizable)*.
-- Es **opcional**: se puede guardar sin rellenarlo.
+- Cinco casillas del 1 al 5, validadas, con leyenda **S I N P O**. El oyente escribe **S, I, N y P**.
+- **O (valoración general) es siempre el menor de S, I, N y P**: se calcula sola, se muestra en gris
+  y no se puede editar. Una escucha guardada antes de esta regla se muestra tal como se guardó, y
+  O se recalcula en cuanto se cambia un dígito.
+- Es **opcional**: se puede guardar sin rellenarlo; si se rellena, hacen falta S, I, N y P.
+- El botón **ⓘ** muestra la tabla UIT-R (como la de Wikipedia, *SINPO code*) y debajo la tabla de
+  niveles S que se describe a continuación:
+
+  | Valor | S · Intensidad de señal | I · Interferencia | N · Ruido | P · Perturbación de propagación | O · Valoración general |
+  |---|---|---|---|---|---|
+  | 5 | Excelente | Nula | Nula | Nula | Excelente |
+  | 4 | Buena | Ligera | Ligera | Ligera | Buena |
+  | 3 | Regular | Moderada | Moderada | Moderada | Regular |
+  | 2 | Pobre | Fuerte | Fuerte | Fuerte | Pobre |
+  | 1 | Apenas audible | Extrema | Extrema | Extrema | Inutilizable |
 - Con medidor S, el dígito **S** se **sugiere** en gris a partir de la media de 60 s, sin imponerlo:
 
-  | Media | ≥ S9+10 | S8–S9 | S6–S7 | S4–S5 | ≤ S3 |
-  |---|---|---|---|---|---|
-  | S sugerido | 5 | 4 | 3 | 2 | 1 |
+  | S del SINPO | Medidor S (media de 60 s) | En dB respecto a S9 |
+  |---|---|---|
+  | 5 | ≥ S9+10 dB | ≥ +10 dB |
+  | 4 | S8 … S9+9 dB | −9 … +9 dB |
+  | 3 | S6 … S7 | −21 … −10 dB |
+  | 2 | S4 … S5 | −33 … −22 dB |
+  | 1 | ≤ S3 | ≤ −34 dB |
 
-  Los dígitos I, N, P y O los pone siempre el oyente.
+  Cada unidad S son 6 dB y la media se redondea a la unidad S más cercana. Si el oyente deja S
+  vacía, al guardar se usa la sugerida (y cuenta para calcular O). I, N y P los pone siempre el
+  oyente.
 
 ### 4.7 Estación, modo e idioma
 
@@ -687,11 +710,13 @@ swl-notes/
     ├── paths.py          # carpeta de datos (--data-dir, SWL_NOTES_DIR, XDG) y rutas de adjuntos
     ├── db/               # esquema, migraciones, repositorios
     ├── domain/           # sesiones, plan de bandas, sugerencias de estación
-    ├── cat/              # cliente rigctld, gestor del proceso, sondeo
+    ├── cat/              # cliente rigctld, gestor del proceso, catálogo hamlib,
+    │                     # controlador en hilo propio (sondeo, envío, reconexión)
     ├── audio/            # grabación FLAC, diezmado, reproducción
     ├── export/           # CSV, ADIF, Human Text, copia .zip
     ├── i18n/             # .qm compilados (se generan en el build, no se versionan)
-    └── ui/               # ventana, árbol, configuración, diálogos
+    └── ui/               # ventana, árbol, panel, tema, ortografía
+        ├── settings/     # diálogo ⚙ (pestañas), formularios y asistente de primer arranque
         └── widgets/      # FrequencyDisplay, SMeter, SinpoField, SpellTextEdit,
                           # StationField, AttachmentsPanel
 ```
@@ -861,7 +886,7 @@ sus tests pasando en Docker.
 | **2. Datos y reglas** ✅ | Carpeta portable, SQLite y migraciones, plan de bandas, sesiones de 30 min, sugerencias de estación, papelera | Tests de bandas, sesiones (incluida la medianoche UTC) y sugerencias |
 | **3. Ventana principal** ✅ | Tema, árbol (etiquetas, orden, menús, buscador), los tres modos, estación, modo, idioma, SINPO, comentarios con ortografía; guardar, editar y eliminar | Se puede llevar un log completo **a mano**, sin CAT ni audio |
 | **4. Widgets propios** ✅ | Display LED (clic, rueda, teclado, acarreo) y medidor S (actual, media, mínimo y pico) | Tests de acarreo y préstamo; uso con ratón y teclado |
-| **5. Configuración y CAT** | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-991A, frecuencia y modo se sincronizan en ambos sentidos |
+| **5. Configuración y CAT** ✅ | Todas las pestañas de ⚙, asistente de primer arranque, integración CAT (consulta, envío, indicador, reconexión) | Con el FT-991A, frecuencia y modo se sincronizan en ambos sentidos |
 | **6. Adjuntos** | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
 | **7. Exportación y copia** | CSV, ADIF (`.adi` / `.adx`), Human Text, portapapeles y copia `.zip` | Los exportes de una sesión de prueba coinciden con los ejemplos de §6 |
 | **8. Idiomas y acabado** | Traducción al español, aviso de reinicio, icono definitivo, README, revisión de usabilidad | `.deb` 1.0.0 instalable, en inglés y en español |
@@ -968,6 +993,43 @@ y con eso salieron limpias 10 de 10.
   las escuchas nuevas, pero no al editar una antigua.
 - 209 tests (36 nuevos de widgets), también en el build de Docker.
 
+**Fase 5 — resultado (2026-12-10):** `ui/settings/` y `cat/controller.py`, `cat/hamlib_models.py`.
+- **⚙ Configuración** (Ctrl+,) con las seis pestañas de §4.10. Nada se escribe hasta *Guardar*;
+  *Cancelar* lo descarta todo, incluida la vista previa del tema.
+  - Las pestañas de listas (perfiles, radios, antenas) tienen *Añadir / Duplicar / Archivar*; un
+    elemento archivado se ve en cursiva y se puede *Restaurar*.
+  - **Radios**: modelo hamlib buscable (los 314 modelos de `rigctl -l`), puertos serie detectados
+    (primero los nombres estables como `/dev/ft991a` y `/dev/serial/by-id`), formato serie con
+    *(predeterminado)* = lo que traiga hamlib, modo gestionado o externo, y tiempos en *Avanzado*.
+  - **Probar conexión** lee frecuencia, modo y nivel, mide la respuesta media y sugiere el sondeo
+    (como mínimo 250 ms, y 9 veces la latencia, para que el radio esté ocupado menos de 1/3 del
+    tiempo); *Aplicar* lo copia.
+  - **Audio**: dispositivos de grabación y reproducción, vúmetro de prueba, duración máxima y
+    frecuencia de muestreo, con la nota de si el dispositivo graba a 24 kHz o se reduce. La
+    grabación en sí llega en la fase 6.
+  - **General**: tema, tolerancia de estación, pausa de sesión, idiomas sugeridos, carpeta de
+    datos (*Abrir carpeta*). La copia `.zip` aparece desactivada hasta la fase 7.
+  - Cambiar la región UIT recalcula las bandas y avisa de cuántas cambiaron. Cambiar el idioma
+    ofrece **Reiniciar ahora / Más tarde**; `SWL_NOTES_LANG` sigue teniendo prioridad.
+- **Asistente de primer arranque**: radioescucha → perfil de escucha → radio (con *Probar
+  conexión*). Todo es opcional y no vuelve a salir; las bases de datos que ya tienen ubicaciones o
+  radios no lo ven.
+- **CAT en la ventana**: el controlador corre en un hilo propio y sigue al radio en uso.
+  - Lee frecuencia y modo según el sondeo; el nivel S alimenta el medidor si el radio lo informa.
+  - Envía la frecuencia tras la espera (*debounce*) e ignora las lecturas mientras tanto, para que
+    el display no salte hacia atrás al girar la rueda; el modo se envía al elegirlo.
+  - Indicador **● CAT** verde / ámbar (conectando) / rojo (error; un clic reintenta) / gris, y el
+    estado en la barra de estado. Si se cae, reintenta solo cada 1, 2, 5 y 10 s, y vuelve a lanzar
+    un `rigctld` gestionado que haya muerto.
+  - Al abrir ⚙ se suelta el puerto serie (para que *Probar conexión* pueda usarlo) y al cerrar se
+    reconecta con la configuración nueva.
+- Verificado con el FT-991A real a través del `rigctld` externo en `:4533`, solo lectura:
+  11 930 kHz AM, nivel S9+2…+18 dB, S sugerido 5. Los envíos se probaron con el emulador del
+  FT-991A (`tests/fake_ft991.py`), que confirma que nunca llega un comando de transmisión.
+- 235 tests (26 nuevos), también en el build de Docker. La prueba intermitente de la fase 1
+  (rigctld cortando a veces una segunda conexión recién aceptada) admite un reintento, igual que
+  hace la app.
+
 ---
 
 ## Anexo A — Registro de decisiones
@@ -1013,6 +1075,9 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 35 | Papelera con `QFile.moveToTrash` de Qt, sin dependencias nuevas | §5.4 |
 | 36 | Tema claro/oscuro con paleta Fusion explícita | §4.11 |
 | 37 | Diccionario personal en la carpeta portable (`dictionary.txt`) | §8.1 |
+| 38 | En *Editando*, la escucha queda desacoplada del CAT (solo se sintoniza al cargarla) | §4.3 |
+| 39 | Al abrir ⚙ se detiene el CAT para liberar el puerto serie | §4.10 |
+| 40 | La O del SINPO es siempre el menor de S, I, N y P, calculada y no editable; ⓘ muestra la tabla UIT-R y los niveles S | §4.6 |
 
 ---
 

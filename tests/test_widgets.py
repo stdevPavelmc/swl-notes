@@ -205,11 +205,69 @@ def test_panel_meter_resets_on_frequency_and_suggests_s(qapp, tmp_path):
     for t, db in enumerate((-12, -12, -6)):
         panel.smeter.add_level(db, t)
     assert panel.sinpo.boxes[0].placeholderText() == "3"  # average −10 dB ≈ S7
-    for box, digit in zip(panel.sinpo.boxes[1:], "4344"):
+    for box, digit in zip(panel.sinpo.boxes[1:4], "434"):
         box.setText(digit)
-    assert panel.sinpo.value() == "34344"  # empty S takes the suggestion
+    assert panel.sinpo.value() == "34343"  # empty S takes the suggestion; O = lowest
     assert panel.meter_values() == {"s_now_db": -6.0, "s_avg_db": -10.0, "s_min_db": -12.0, "s_peak_db": -6.0}
     panel.freq.set_frequency_hz(9_650_000, user=True)
     assert panel.smeter.levels() is None and panel.sinpo.boxes[0].placeholderText() == ""
     assert panel.meter_values() == {}
     assert panel.band_label.text() == "31m"
+
+
+# -- SINPO ----------------------------------------------------------------------------
+def test_sinpo_overall_is_the_lowest_and_read_only(qapp):
+    from swl_notes.ui.fields import SinpoField
+
+    field = SinpoField()
+    overall = field.boxes[4]
+    assert overall.isReadOnly() and overall.focusPolicy() == Qt.FocusPolicy.NoFocus
+    for i, digit in enumerate("453"):
+        field.boxes[i].setText(digit)
+        field._typed(i, digit)
+    assert overall.text() == "" and field.value is not None
+    with pytest.raises(ValueError):
+        field.value()
+    field.boxes[3].setText("4")
+    field._typed(3, "4")
+    assert overall.text() == "3" and field.value() == "45343"
+    field.boxes[1].setText("2")
+    field._typed(1, "2")
+    assert overall.text() == "2" and field.value() == "42342"
+    for box in field.boxes[:4]:
+        box.clear()
+    field._typed(0, "")
+    assert field.value() is None and overall.text() == ""
+
+
+def test_sinpo_suggested_s_counts_for_overall(qapp):
+    from swl_notes.ui.fields import SinpoField
+
+    field = SinpoField()
+    for i, digit in zip((1, 2, 3), "455"):
+        field.boxes[i].setText(digit)
+        field._typed(i, digit)
+    assert field.boxes[4].text() == ""
+    field.set_suggested_s(3)
+    assert field.boxes[4].text() == "3" and field.value() == "34553"
+    field.boxes[0].setText("5")
+    field._typed(0, "5")
+    assert field.value() == "54554"
+
+
+def test_sinpo_stored_value_is_shown_as_saved(qapp):
+    from swl_notes.ui.fields import SinpoField
+
+    field = SinpoField()
+    field.set_value("44344")  # saved before O was automatic
+    assert [b.text() for b in field.boxes] == list("44344")
+
+
+def test_sinpo_help_has_itu_table_and_meter_levels(qapp):
+    from swl_notes.ui.fields import SinpoField
+
+    html = SinpoField().help_html()
+    for text in ("Barely audible", "Unusable", "Propagation disturbance", "Extreme", "≥ S9+10 dB", "≤ S3",
+                 "lowest of S, I, N and P"):
+        assert text in html
+    assert html.count("<tr>") == 6 + 6

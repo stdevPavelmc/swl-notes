@@ -3,6 +3,8 @@
 
 import shutil
 
+import time
+
 import pytest
 
 from swl_notes.cat import (
@@ -67,8 +69,17 @@ def test_error_code_raises(dummy_rig):
 def test_external_client_and_process_stop(dummy_rig):
     _, proc = dummy_rig
     # A second, independent client on the same rigctld (what the "external" backend does).
-    with RigctldClient("127.0.0.1", proc.port, timeout_s=2) as other:
-        assert other.get_freq() > 0
+    # rigctld occasionally resets a freshly accepted second connection (seen ~1 run in 25); the
+    # app's CAT link reconnects on its own, so here one retry is allowed.
+    for attempt in range(2):
+        try:
+            with RigctldClient("127.0.0.1", proc.port, timeout_s=2) as other:
+                assert other.get_freq() > 0
+            break
+        except RigError:
+            if attempt:
+                raise
+            time.sleep(0.2)
     proc.stop()
     assert not proc.running
     with pytest.raises(RigError):

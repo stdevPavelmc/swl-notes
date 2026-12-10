@@ -79,11 +79,11 @@ def test_starts_in_new_mode(env):
 
 def test_save_new_creates_session_and_listening(env):
     window, store, _ = env
-    fill(window, "5024.8", "Radio Rebelde", "44344", "Noticiero")
+    fill(window, "5024.8", "Radio Rebelde", "44343", "Noticiero")
     assert window.panel.dirty
     assert window.save()
     [lst] = store.listenings()
-    assert (lst.freq_hz, lst.band, lst.station, lst.sinpo, lst.comments) == (5_024_800, "60m", "Radio Rebelde", "44344", "Noticiero")
+    assert (lst.freq_hz, lst.band, lst.station, lst.sinpo, lst.comments) == (5_024_800, "60m", "Radio Rebelde", "44343", "Noticiero")
     session = store.get_session(lst.session_id)
     assert session.location_id == 1 and session.radio_id == 1 and session.antenna_id == 2
     assert window.statusBar().currentMessage().startswith("Saved · 5024.8 kHz · 60m · New Session d1, 21:00z")
@@ -154,7 +154,7 @@ def test_auto_fill_unid_when_nothing_near(env):
 @pytest.fixture
 def saved(env):
     window, store, clock = env
-    fill(window, "5024.8", "Radio Rebelde", "44344", "Noticiero")
+    fill(window, "5024.8", "Radio Rebelde", "44343", "Noticiero")
     window.save()
     clock.advance(40)  # the session is no longer active
     return window, store, clock, store.listenings()[0]
@@ -166,7 +166,7 @@ def test_view_then_save_copies_into_new_session(saved, monkeypatch):
     panel = window.panel
     assert panel.mode == VIEWING and "VIEWING" in panel.strip.title.text()
     assert not panel.location.isEnabled() and not panel.radio.isEnabled()
-    assert panel.station.text() == "Radio Rebelde" and panel.sinpo.value() == "44344"
+    assert panel.station.text() == "Radio Rebelde" and panel.sinpo.value() == "44343"
     asked = []
     monkeypatch.setattr(window, "ask_reuse_comment", lambda: asked.append(1) or True)
     assert window.save()

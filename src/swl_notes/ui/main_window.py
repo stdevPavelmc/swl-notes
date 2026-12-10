@@ -10,6 +10,8 @@ from PySide6.QtCore import QByteArray, QEvent, Qt, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QSplitter, QToolBar
 
+from swl_notes.cat.config import cat_config_from_row
+from swl_notes.cat.controller import CONNECTED, CONNECTING, ERROR, OFF, CatController
 from swl_notes.db.store import Listening, Store
 from swl_notes.domain.bands import band_for
 from swl_notes.domain.deletion import DeletionPlan, DeletionService
@@ -19,6 +21,8 @@ from swl_notes.domain.suggestions import Suggestions
 from swl_notes.paths import PERSONAL_DICT_NAME
 from swl_notes.ui import theme
 from swl_notes.ui.fields import default_languages
+from swl_notes.ui.settings.dialog import SettingsDialog, SettingsResult, suggested_languages
+from swl_notes.ui.settings.wizard import FirstRunWizard, needs_first_run
 from swl_notes.ui.listening_panel import EDITING, NEW, VIEWING, ListeningPanel
 from swl_notes.ui.session_tree import BAND, LISTENING, MONTH, SESSION, YEAR, NodeKey, SessionTree
 from swl_notes.ui.spell import SpellChecker
@@ -27,9 +31,15 @@ STATUS_TIMEOUT_MS = 8000
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, store: Store, data_dir: Path, language: str = "en", clock=utc_now) -> None:
+    def __init__(self, store: Store, data_dir: Path, language: str = "en", clock=utc_now,
+                 languages: list[str] | None = None, cat: CatController | None = None) -> None:
         super().__init__()
         self.store = store
+        self.language = language
+        self.languages = languages or ["en", "es"]  # interface languages offered in ⚙
+        self.cat = cat if cat is not None else CatController(self)
+        self.cat_radio_id: int | None = None
+        self.cat_radio_name = ""
         self.data_dir = Path(data_dir)
         self.clock = clock
         self.sessions = SessionService(store, clock)
@@ -64,6 +74,7 @@ class MainWindow(QMainWindow):
         self.minute_timer = QTimer(self)
         self.minute_timer.timeout.connect(self._refresh_strip)
         self.minute_timer.start(15_000)
+        self.update_cat()
 
     # -- construction ---------------------------------------------------------------
     def _build_toolbar(self) -> None:
@@ -73,8 +84,8 @@ class MainWindow(QMainWindow):
         bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.settings_action = QAction(self.tr("⚙ Settings"), self)
         self.settings_action.setShortcut(QKeySequence("Ctrl+,"))
-        self.settings_action.setEnabled(False)
-        self.settings_action.setToolTip(self.tr("Settings arrive in a later version."))
+        self.settings_action.setToolTip(self.tr("Listener, listening profiles, radios, antennas, audio and "
+                                                "general options (Ctrl+,)"))
         self.new_session_action = QAction(self.tr("＋ New session"), self)
         self.new_session_action.setShortcut(QKeySequence("Ctrl+N"))
         self.new_session_action.setToolTip(self.tr("Start a new session now, even if the current one is still open (Ctrl+N)"))
@@ -87,6 +98,8 @@ class MainWindow(QMainWindow):
         self.addToolBar(bar)
 
     def _build_statusbar(self) -> None:
+        self.cat_status = QLabel()
+        self.statusBar().addPermanentWidget(self.cat_status)
         self.clock_label = QLabel()
         self.statusBar().addPermanentWidget(self.clock_label)
         self.clock_timer = QTimer(self)
@@ -103,6 +116,15 @@ class MainWindow(QMainWindow):
 
     def _connect(self) -> None:
         self.new_session_action.triggered.connect(self.force_new_session)
+        self.settings_action.triggered.connect(self.open_settings)
+        self.panel.catClicked.connect(self.cat.retry)
+        self.panel.freq.edited.connect(self._user_frequency)
+        self.panel.modeChosen.connect(self._user_mode)
+        self.cat.frequencyRead.connect(self._radio_frequency)
+        self.cat.modeRead.connect(self._radio_mode)
+        self.cat.levelRead.connect(self._radio_level)
+        self.cat.stateChanged.connect(self._cat_state)
+        self.cat.strengthSupported.connect(lambda _s: self._update_meter())
         self.panel.saveRequested.connect(self.save)
         self.panel.discardRequested.connect(self.discard)
         self.panel.editRequested.connect(self.edit_loaded)
@@ -141,7 +163,7 @@ class MainWindow(QMainWindow):
         self.panel.location.set_items(self.store.list_items("location"), none)
         self.panel.radio.set_items(self.store.list_items("radio"), none)
         self.panel.antenna.set_items(self.store.list_items("antenna"), none)
-        self.panel.language.set_items(self.suggestions.languages(default_languages()))
+        self.panel.language.set_items(self.suggestions.languages(suggested_languages(self.store, default_languages())))
 
     def _restore_equipment(self) -> None:
         for combo, key in ((self.panel.location, "last_location_id"), (self.panel.radio, "last_radio_id"),
@@ -157,6 +179,7 @@ class MainWindow(QMainWindow):
                                (self.panel.antenna, "last_antenna_id")):
                 value = combo.current_id()
                 self.store.set_setting(key, "" if value is None else str(value))
+            self.update_cat()
 
     def current_equipment(self) -> Equipment:
         def remembered(key: str) -> int | None:
@@ -233,6 +256,7 @@ class MainWindow(QMainWindow):
             return False
         self.panel.set_mode(VIEWING)
         self.panel.load(lst, **self._names_for(lst))
+        self._tune_to(lst)
         self._refresh_strip()
         self.tree.select_listening(listening_id)
         return True
@@ -246,6 +270,7 @@ class MainWindow(QMainWindow):
             if lst is None:
                 return False
             self.panel.load(lst, **self._names_for(lst))
+            self._tune_to(lst)
         self.panel.set_mode(EDITING)
         self.panel.dirty = False
         self._refresh_strip()
@@ -449,6 +474,137 @@ class MainWindow(QMainWindow):
             self._theme_changed()
         super().changeEvent(event)
 
+    # -- CAT ------------------------------------------------------------------------
+    def update_cat(self) -> None:
+        """Follow the radio in use (the remembered one): start, restart or stop the CAT link."""
+        radio_id = self.current_equipment().radio_id
+        row = self.store.get_item("radio", radio_id) if radio_id is not None else None
+        if row is None or not row["has_cat"] or row["archived"]:
+            self.cat_radio_id, self.cat_radio_name = None, row["name"] if row else ""
+            if self.cat.cfg is not None:
+                self.cat.stop()
+            self._cat_state(OFF, "")
+            return
+        cfg = cat_config_from_row(row)
+        if radio_id == self.cat_radio_id and cfg == self.cat.cfg and self.cat.state != OFF:
+            return
+        self.cat_radio_id, self.cat_radio_name = radio_id, row["name"]
+        self.cat.start(cfg)
+
+    def _cat_state(self, state: str, detail: str) -> None:
+        radio = self.cat_radio_name
+        self.panel.set_cat_state(state if self.cat_radio_id is not None else OFF, detail, radio)
+        texts = {
+            CONNECTING: self.tr("CAT: connecting to {radio}…"),
+            CONNECTED: self.tr("CAT: {radio}"),
+            ERROR: self.tr("CAT: error with {radio}"),
+        }
+        self.cat_status.setText(texts.get(state, "").format(radio=radio) if self.cat_radio_id is not None else "")
+        if state == ERROR and detail:
+            self.notify(self.tr("CAT error with {radio}: {detail}").format(radio=radio, detail=detail))
+        self._update_meter()
+
+    def _update_meter(self) -> None:
+        if self.cat.connected and self.cat.strength:
+            if not self.panel.smeter.available:
+                self.panel.smeter.set_available(True)
+        elif self.cat.connected:
+            self.panel.smeter.set_available(False, self.tr("{radio} does not report its signal level by CAT.").format(
+                radio=self.cat_radio_name))
+        else:
+            self.panel.smeter.set_available(False)
+
+    def _cat_follows_panel(self) -> bool:
+        # Editing an old listening is decoupled from the radio (it was tuned when loaded).
+        return self.cat.connected and self.panel.mode != EDITING
+
+    def _radio_frequency(self, hz: int) -> None:
+        if self._cat_follows_panel():
+            self.panel.apply_radio_frequency(hz)
+
+    def _radio_mode(self, mode: str) -> None:
+        if self._cat_follows_panel():
+            self.panel.apply_radio_mode(mode)
+
+    def _radio_level(self, db: float) -> None:
+        if self.panel.smeter.available:
+            self.panel.smeter.add_level(db)
+
+    def _user_frequency(self, hz: int) -> None:
+        if self._cat_follows_panel():
+            self.cat.request_frequency(hz)
+
+    def _user_mode(self, mode: str) -> None:
+        if self._cat_follows_panel() and mode:
+            self.cat.request_mode(mode)
+
+    def _tune_to(self, lst: Listening) -> None:
+        """Loading a listening tunes the radio to its frequency and mode (IDEA.md §4.3)."""
+        if self.cat.connected:
+            self.cat.tune(lst.freq_hz, lst.mode or "")
+
+    # -- settings and first run -----------------------------------------------------
+    def run_first_run_wizard(self) -> None:
+        if not needs_first_run(self.store):
+            return
+        wizard = FirstRunWizard(self.store, self.languages, self)
+        if wizard.exec():
+            self.panel.region = self.store.itu_region
+            self._refresh_equipment_lists()
+            self._restore_equipment()
+            self.update_cat()
+            if self.store.get_operator()["ui_language"] != self.language:
+                self.offer_restart()
+
+    def open_settings(self, tab: int | None = None) -> SettingsResult | None:
+        # The settings test may need the serial port: release it while the dialog is open.
+        self.cat.stop()
+        self.cat_radio_id = None
+        dialog = SettingsDialog(self.store, self.data_dir, self.languages, default_languages(), self)
+        if tab is not None:
+            dialog.tabs.setCurrentIndex(tab)
+        results: list[SettingsResult] = []
+        dialog.applied.connect(results.append)
+        dialog.exec()
+        result = results[0] if results else None
+        if result is not None:
+            self.apply_settings(result)
+        self.update_cat()
+        return result
+
+    def apply_settings(self, result: SettingsResult) -> None:
+        self.panel.region = self.store.itu_region
+        self._refresh_equipment_lists()
+        self._restore_equipment()
+        if self.panel.source is None:
+            self.panel._on_frequency(self.panel.freq.frequency_hz())  # band label in the new region
+        if result.region_changed:
+            self.reload_tree()
+            n = result.bands_recalculated
+            text = (self.tr("ITU region changed · band recalculated in {n} listening") if n == 1
+                    else self.tr("ITU region changed · band recalculated in {n} listenings"))
+            self.notify(text.format(n=n))
+        if result.language_changed:
+            self.offer_restart()
+
+    def offer_restart(self) -> None:
+        box = QMessageBox(QMessageBox.Icon.Information, self.tr("Interface language"),
+                          self.tr("The new language is used when SWL Notes restarts."), parent=self)
+        now = box.addButton(self.tr("Restart now"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(self.tr("Later"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is now and self.confirm_leave():
+            self.panel.dirty = False
+            self.restart_application()
+
+    def restart_application(self) -> None:
+        import sys
+
+        from PySide6.QtCore import QProcess
+
+        self.close()
+        QProcess.startDetached(sys.executable, sys.orig_argv[1:])
+
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         if not self.confirm_leave():
             event.ignore()
@@ -464,6 +620,7 @@ class MainWindow(QMainWindow):
         self._shut_down = True
         for timer in (self.minute_timer, self.clock_timer, self.panel.auto_timer):
             timer.stop()
+        self.cat.shutdown()
         try:
             theme.notifier.changed.disconnect(self._theme_changed)
         except (RuntimeError, TypeError):

@@ -8,7 +8,7 @@ import os
 import sys
 from importlib import resources
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+from PySide6.QtCore import QLibraryInfo, QLocale, QTimer, QTranslator
 from PySide6.QtWidgets import QApplication
 
 from swl_notes import __version__
@@ -61,9 +61,21 @@ def install_translations(app: QApplication, language: str) -> bool:
     return loaded
 
 
+def resolve_language(setting: str | None) -> str:
+    """Interface language: SWL_NOTES_LANG wins, then ⚙ → Listener ('auto' = the system's, if translated)."""
+    available = available_languages()
+    forced = os.environ.get("SWL_NOTES_LANG")
+    if forced:
+        return forced
+    if setting == "auto":
+        system = QLocale.system().name().split("_")[0]
+        return system if system in available else DEFAULT_LANGUAGE
+    return setting if setting in available else DEFAULT_LANGUAGE
+
+
 def current_language() -> str:
-    # Until the settings dialog exists (phase 5), the language can be forced with SWL_NOTES_LANG.
-    return os.environ.get("SWL_NOTES_LANG", DEFAULT_LANGUAGE)
+    """Language before the database is open (first run): the forced one, else the system's."""
+    return resolve_language(os.environ.get("SWL_NOTES_LANG") or "auto")
 
 
 def create_application(argv: list[str]) -> QApplication:
@@ -72,7 +84,6 @@ def create_application(argv: list[str]) -> QApplication:
     app.setApplicationVersion(__version__)
     app.setDesktopFileName(APP_ID)
     app.setStyle("Fusion")
-    install_translations(app, current_language())
     return app
 
 
@@ -91,12 +102,15 @@ def main(argv: list[str] | None = None) -> int:
     data_dir = ensure_data_dir(resolve_data_dir(args.data_dir))
     conn = open_database(data_dir / DB_NAME, current_language())
     store = Store(conn)
+    language = resolve_language(store.get_operator()["ui_language"])
+    install_translations(app, language)
     sessions = SessionService(store)
     app.aboutToQuit.connect(sessions.cleanup_on_exit)
     from swl_notes.ui.main_window import MainWindow  # after QApplication exists
 
-    window = MainWindow(store, data_dir, current_language())
+    window = MainWindow(store, data_dir, language, languages=available_languages())
     window.show()
+    QTimer.singleShot(0, window.run_first_run_wizard)
     try:
         return app.exec()
     finally:

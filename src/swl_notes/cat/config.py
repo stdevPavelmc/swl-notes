@@ -42,3 +42,31 @@ class RadioCatConfig:
     retry: int = 2
     write_delay_ms: int = 0
     post_write_delay_ms: int = 0
+
+
+def cat_config_from_row(row) -> RadioCatConfig:
+    """Build the CAT configuration from a ``radio`` table row (sqlite3.Row or dict)."""
+    def get(key, default=None):
+        value = row[key]
+        return default if value is None else value
+
+    return RadioCatConfig(
+        backend=CatBackend(get("cat_backend", "managed")),
+        hamlib_model=row["hamlib_model"],
+        serial_port=row["serial_port"],
+        baud=row["baud"],
+        data_bits=row["data_bits"],
+        stop_bits=row["stop_bits"],
+        parity=row["parity"],
+        handshake=row["handshake"],
+        civ_address=row["civ_address"],
+        host=get("rigctld_host", "127.0.0.1"),
+        port=get("rigctld_port", 4532),
+        poll_freq_ms=get("poll_freq_ms", 250),
+        poll_level_ms=get("poll_level_ms", 250),
+        debounce_ms=get("debounce_ms", 150),
+        timeout_ms=get("timeout_ms", 1000),
+        retry=get("retry", 2),
+        write_delay_ms=get("write_delay_ms", 0),
+        post_write_delay_ms=get("post_write_delay_ms", 0),
+    )

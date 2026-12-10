@@ -157,10 +157,12 @@ class ModeCombo(EditableCombo):
 
 
 class SinpoField(QWidget):
-    """Five 1–5 digits with an S I N P O legend and an ⓘ help button. Optional."""
+    """S I N P digits typed by the listener; O (overall) is always the lowest of the four, computed
+    and shown in grey. ⓘ shows the ITU-R table and the S-meter levels for S. Optional."""
 
     changed = Signal()
     LETTERS = "SINPO"
+    O_INDEX = 4
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -185,58 +187,112 @@ class SinpoField(QWidget):
             col.addWidget(legend)
             row.addLayout(col)
             self.boxes.append(box)
+        overall = self.boxes[self.O_INDEX]
+        overall.setReadOnly(True)
+        overall.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        overall.setToolTip(self.tr("O (overall) is always the lowest of S, I, N and P; it is filled in automatically."))
+        self._style_overall()
         self.info = QToolButton()
         self.info.setText("ⓘ")
         self.info.setAutoRaise(True)
-        self.info.setToolTip(self.help_text())
-        self.info.clicked.connect(self._show_help)
+        self.info.setToolTip(self.tr("SINPO code: what each digit means"))
+        self.info.clicked.connect(self.show_help)
         row.addWidget(self.info)
         self._suggested_s: int | None = None
 
-    def help_text(self) -> str:
-        return self.tr(
-            "S Signal · I Interference · N Noise · P Propagation · O Overall\n"
-            "5 = excellent … 1 = unusable. Optional."
-        )
+    # -- help ---------------------------------------------------------------------------
+    def help_html(self) -> str:
+        """ITU-R SINPO table (as in Wikipedia's "SINPO code") plus the S-meter levels for S."""
+        head = [self.tr("Rating"), self.tr("S<br>Signal strength"), self.tr("I<br>Interference"),
+                self.tr("N<br>Noise"), self.tr("P<br>Propagation disturbance"), self.tr("O<br>Overall rating")]
+        nil, slight, moderate = self.tr("Nil"), self.tr("Slight"), self.tr("Moderate")
+        severe, extreme = self.tr("Severe"), self.tr("Extreme")
+        rows = [
+            ("5", self.tr("Excellent"), nil, nil, nil, self.tr("Excellent")),
+            ("4", self.tr("Good"), slight, slight, slight, self.tr("Good")),
+            ("3", self.tr("Fair"), moderate, moderate, moderate, self.tr("Fair")),
+            ("2", self.tr("Poor"), severe, severe, severe, self.tr("Poor")),
+            ("1", self.tr("Barely audible"), extreme, extreme, extreme, self.tr("Unusable")),
+        ]
+        meter = [("5", "≥ S9+10 dB"), ("4", "S8 … S9+9 dB"), ("3", "S6 … S7"), ("2", "S4 … S5"), ("1", "≤ S3")]
+        title = self.tr("ITU-R SINPO code")
+        intro = self.tr("I, N and P rate how much each one degrades the signal.")
+        overall = self.tr("<b>O</b> is always the lowest of S, I, N and P: SWL Notes fills it in for you.")
+        meter_title = self.tr("S from the radio S-meter")
+        meter_intro = self.tr("With CAT, S is suggested in grey from the 60 s average:")
+        meter_head = [self.tr("S"), self.tr("S-meter (60 s average)")]
+        outro = self.tr("The suggestion is used if you leave S empty. SINPO is optional.")
 
-    def _show_help(self) -> None:
-        QMessageBox.information(self, "SINPO", self.help_text())
+        def table(header: list[str], body: list[tuple[str, ...]]) -> str:
+            cells = "".join(f"<th>{h}</th>" for h in header)
+            html = f'<table border="1" cellspacing="0" cellpadding="5"><tr>{cells}</tr>'
+            for r in body:
+                html += "<tr>" + "".join(
+                    f'<td align="{"center" if k == 0 else "left"}">{c}</td>' for k, c in enumerate(r)) + "</tr>"
+            return html + "</table>"
 
+        return (f"<p><b>{title}</b> — {intro}</p>{table(head, rows)}<p>{overall}</p>"
+                f"<p><b>{meter_title}</b> — {meter_intro}</p>{table(meter_head, meter)}<p>{outro}</p>")
+
+    def show_help(self) -> None:
+        box = QMessageBox(self)
+        box.setWindowTitle("SINPO")
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setText(self.help_html())
+        box.exec()
+
+    # -- digits -------------------------------------------------------------------------
     def _typed(self, index: int, text: str) -> None:
         if index == 0:
             self._style_s(suggested=False)
-        if text and index < 4:
+        if text and index < self.O_INDEX - 1:
             self.boxes[index + 1].setFocus()
             self.boxes[index + 1].selectAll()
+        self._update_overall()
         self.changed.emit()
 
     def _style_s(self, suggested: bool) -> None:
         self.boxes[0].setStyleSheet(f"color: {theme.suggestion_color()};" if suggested else "")
 
+    def _style_overall(self) -> None:
+        self.boxes[self.O_INDEX].setStyleSheet(f"color: {theme.suggestion_color()};")
+
+    def _sinp(self) -> list[str]:
+        digits = [b.text() for b in self.boxes[: self.O_INDEX]]
+        if not digits[0] and self._suggested_s:
+            digits[0] = str(self._suggested_s)  # the meter's suggestion counts until S is typed
+        return digits
+
+    def _update_overall(self) -> None:
+        digits = self._sinp()
+        self.boxes[self.O_INDEX].setText(min(digits) if all(digits) else "")
+
     def set_suggested_s(self, digit: int | None) -> None:
-        """Grey suggestion for S from the S-meter (phase 4); never overrides a typed digit."""
+        """Grey suggestion for S from the S-meter; never overrides a typed digit."""
         self._suggested_s = digit
         self.boxes[0].setPlaceholderText(str(digit) if digit else "")
         self.boxes[0].setToolTip(self.tr("Suggested from the S-meter 60 s average") if digit else "")
+        if any(b.text() for b in self.boxes[1: self.O_INDEX]):
+            self._update_overall()
 
     def value(self) -> str | None:
-        """``"44344"``, None if empty. Raises ValueError if only partly filled."""
-        digits = [b.text() for b in self.boxes]
-        if not any(digits):
+        """``"44343"`` (O = lowest of S I N P), None if empty. Raises ValueError if only partly filled."""
+        typed = [b.text() for b in self.boxes[: self.O_INDEX]]
+        if not any(typed):
             return None
-        if not digits[0] and self._suggested_s and all(digits[1:]):
-            digits[0] = str(self._suggested_s)  # accept the meter's suggestion
+        digits = self._sinp()
         if not all(digits):
             raise ValueError("incomplete SINPO")
-        return "".join(digits)
+        return "".join(digits) + min(digits)
 
     def set_value(self, sinpo: str | None) -> None:
+        """Show a stored SINPO as it was saved (O included); typing a digit recomputes O."""
         for box, ch in zip(self.boxes, (sinpo or "").ljust(5)):
             box.setText(ch.strip())
         self._style_s(False)
 
     def setReadOnly(self, ro: bool) -> None:  # noqa: N802 (Qt naming)
-        for box in self.boxes:
+        for box in self.boxes[: self.O_INDEX]:
             box.setReadOnly(ro)
 
 
