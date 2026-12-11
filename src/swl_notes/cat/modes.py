@@ -13,9 +13,13 @@ _HAMLIB_TO_SWL = {
     "FM": "FM",
     "FMN": "FM",
     "WFM": "FM",
+    "WFM_ST": "FM",  # GQRX's stereo and OIRT broadcast FM
+    "WFM_ST_OIRT": "FM",
     "PKTFM": "FM",
     "CW": "CW",
     "CWR": "CW",
+    "CWU": "CW",  # GQRX
+    "CWL": "CW",
     "LSB": "LSB",
     "PKTLSB": "LSB",
     "USB": "USB",

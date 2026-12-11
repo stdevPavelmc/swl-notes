@@ -11,11 +11,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QProcess, Signal
 from PySide6.QtMultimedia import QAudioDevice, QAudioFormat, QAudioSource, QMediaDevices
 
 from swl_notes.audio import TARGET_RATE
 from swl_notes.audio.decimate import INPUT_RATE, Decimator2
+from swl_notes.audio import pipewire
 from swl_notes.audio.flac import FlacWriter
 
 DEFAULT_MAX_SECONDS = 120
@@ -75,6 +76,7 @@ class AudioRecorder(QObject):
         self.plan: CapturePlan | None = None
         self.max_seconds: float = DEFAULT_MAX_SECONDS
         self._source: QAudioSource | None = None
+        self._process: QProcess | None = None  # pw-record, for a program's output stream
         self._io = None
         self._writer: FlacWriter | None = None
         self._decimator: Decimator2 | None = None
@@ -83,7 +85,7 @@ class AudioRecorder(QObject):
 
     @property
     def recording(self) -> bool:
-        return self._source is not None
+        return self._source is not None or self._process is not None
 
     @property
     def writer(self) -> FlacWriter | None:
@@ -100,6 +102,8 @@ class AudioRecorder(QObject):
     ) -> CapturePlan:
         if self.recording:
             raise RuntimeError("already recording")
+        if isinstance(device, pipewire.PipeWireStream):
+            return self._start_stream(path, device, max_seconds, settle_ms, target_rate)
         device = device or default_input()
         if device.isNull():
             raise RuntimeError("no audio input device available")
@@ -116,10 +120,53 @@ class AudioRecorder(QObject):
         self._io.readyRead.connect(self._on_ready_read)
         return self.plan
 
+    def _start_stream(self, path, stream: pipewire.PipeWireStream, max_seconds: float, settle_ms: int,
+                      target_rate: int) -> CapturePlan:
+        """Record a program's output (GQRX) with pw-record: PipeWire delivers mono at the target rate."""
+        if not pipewire.available():
+            raise RuntimeError("pw-record (PipeWire) is not installed")
+        if stream.node not in pipewire.playing_streams():
+            raise RuntimeError(f"{stream.node} is not playing audio")
+        self.plan = CapturePlan(target_rate, 1, target_rate)
+        self.max_seconds = max_seconds
+        self._decimator = None
+        self._settle_left = int(settle_ms * target_rate / 1000)
+        self._writer = FlacWriter(path, target_rate)
+        argv = pipewire.record_argv(stream, target_rate)
+        process = QProcess(self)
+        process.setProgram(argv[0])
+        process.setArguments(argv[1:])
+        process.readyReadStandardOutput.connect(self._on_ready_read)
+        process.errorOccurred.connect(self._process_error)
+        process.finished.connect(self._process_finished)
+        self._process = process
+        process.start()
+        if not process.waitForStarted(3000):
+            self._cleanup()
+            raise RuntimeError("could not start pw-record")
+        return self.plan
+
+    def _process_error(self, _error) -> None:
+        if self._process is not None and not self._stopping:
+            message = self._process.errorString()
+            self.stop()
+            self.error.emit(message)
+
+    def _process_finished(self, *_args) -> None:
+        if self._process is not None and not self._stopping:  # the stream went away (GQRX closed)
+            self.stop()
+
+    def _read_raw(self) -> bytes:
+        if self._process is not None:
+            return bytes(self._process.readAllStandardOutput().data())
+        if self._io is not None:
+            return bytes(self._io.readAll().data())
+        return b""
+
     def _on_ready_read(self) -> None:
-        if self._io is None or self._writer is None or self.plan is None:
+        if self._writer is None or self.plan is None:
             return
-        raw = bytes(self._io.readAll().data())
+        raw = self._read_raw()
         if not raw:
             return
         samples = np.frombuffer(raw[: len(raw) - len(raw) % (2 * self.plan.channels)], dtype=np.int16)
@@ -151,6 +198,16 @@ class AudioRecorder(QObject):
         self.finished.emit(path, seconds)
 
     def _cleanup(self) -> None:
+        if self._process is not None:
+            process, self._process = self._process, None
+            process.readyReadStandardOutput.disconnect(self._on_ready_read)
+            process.errorOccurred.disconnect(self._process_error)
+            process.finished.disconnect(self._process_finished)
+            process.terminate()
+            if not process.waitForFinished(1000):
+                process.kill()
+                process.waitForFinished(1000)
+            process.deleteLater()
         if self._source is not None:
             self._source.stop()
             self._source.deleteLater()

@@ -37,6 +37,9 @@ Depends:
  qt6-translations-l10n,
 Recommends:
  qt6-svg-plugins,
+Suggests:
+ gqrx-sdr,
+ pipewire-bin,
 Description: shortwave listening (SWL) logbook
  SWL Notes is a desktop logbook for radio listeners. It records what was
  heard, when (always in UTC) and how: station, mode, language, S-meter

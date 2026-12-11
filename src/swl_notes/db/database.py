@@ -207,9 +207,19 @@ def _migrate_v7(conn: sqlite3.Connection, language: str) -> None:
         conn.execute("ALTER TABLE listening ADD COLUMN listened_s INTEGER")
 
 
+def _migrate_v8(conn: sqlite3.Connection, language: str) -> None:
+    # GQRX remote control: a client connection ("external") speaking GQRX's own protocol, and the
+    # dBFS level that reads as S9 on the meter.
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(radio)")}
+    if "cat_protocol" not in columns:
+        conn.execute("ALTER TABLE radio ADD COLUMN cat_protocol TEXT NOT NULL DEFAULT 'rigctld'")
+    if "s9_dbfs" not in columns:
+        conn.execute("ALTER TABLE radio ADD COLUMN s9_dbfs REAL NOT NULL DEFAULT -73.0")
+
+
 MIGRATIONS: list[Callable[[sqlite3.Connection, str], None]] = [_migrate_v1, _migrate_v2, _migrate_v3,
                                                                _migrate_v4, _migrate_v5, _migrate_v6,
-                                                               _migrate_v7]
+                                                               _migrate_v7, _migrate_v8]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QCompleter,
+    QDoubleSpinBox,
     QFormLayout,
     QFrame,
     QGridLayout,
@@ -34,9 +35,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from swl_notes.cat.client import RigctldClient, RigError
+from swl_notes.cat.client import RigError
+from swl_notes.cat.config import PROTOCOL_GQRX, PROTOCOL_RIGCTLD
+from swl_notes.cat.gqrx import DEFAULT_PORT as GQRX_PORT
+from swl_notes.cat.gqrx import DEFAULT_S9_DBFS, GqrxClient
 from swl_notes.cat.config import CatBackend, RadioCatConfig, cat_config_from_row
-from swl_notes.cat.controller import client_timeout_s
+from swl_notes.cat.controller import make_client
 from swl_notes.cat.hamlib_models import hamlib_models, serial_ports
 from swl_notes.cat.levels import format_s_meter
 from swl_notes.cat.managed import RigctldProcess
@@ -52,6 +56,7 @@ RADIO_DEFAULTS = {
     "baud": None, "data_bits": None, "stop_bits": None, "parity": None, "handshake": None, "civ_address": None,
     "rigctld_host": "127.0.0.1", "rigctld_port": 4532, "poll_freq_ms": 250, "poll_level_ms": 250,
     "debounce_ms": 150, "timeout_ms": 1000, "retry": 2, "write_delay_ms": 0, "post_write_delay_ms": 0,
+    "cat_protocol": PROTOCOL_RIGCTLD, "s9_dbfs": DEFAULT_S9_DBFS,
 }
 
 
@@ -247,12 +252,14 @@ class ConnectionTest(QThread):
                 process = RigctldProcess(self.cfg)
                 port = process.start()
                 host = process.host
-            with RigctldClient(host, port, timeout_s=client_timeout_s(self.cfg)) as client:
+            with make_client(self.cfg, host, port) as client:
                 result["freq_hz"] = client.get_freq()
                 result["mode"] = normalize_mode(client.get_mode().mode)
                 result["strength"] = client.supports_strength()
                 if result["strength"]:
                     result["level_db"] = client.get_strength_db()
+                    if isinstance(client, GqrxClient):
+                        result["dbfs"] = result["level_db"] + client.s9_dbfs
                 times = []
                 for _ in range(self.reads):
                     start = time.perf_counter()
@@ -292,9 +299,11 @@ class RadioForm(QWidget):
         cat = QVBoxLayout(self.cat_box)
         self.managed = QRadioButton(self.tr("Launch rigctld (managed by SWL Notes)"))
         self.external = QRadioButton(self.tr("Connect to an existing rigctld (client mode)"))
+        self.gqrx = QRadioButton(self.tr("GQRX remote control (Linux SDR)"))
         group = QButtonGroup(self)
         group.addButton(self.managed)
         group.addButton(self.external)
+        group.addButton(self.gqrx)
         managed_note = QLabel(self.tr("The app starts rigctld when this radio is selected and stops it on exit "
                                  "or when changing radio."))
         external_note = QLabel(self.tr("For a radio on another computer or shared with WSJT-X / fldigi. The app "
@@ -368,6 +377,36 @@ class RadioForm(QWidget):
         cat.addWidget(self.managed_box)
         cat.addWidget(self.external)
         cat.addWidget(self.external_box)
+
+        # GQRX (IDEA.md §7.2): its own protocol on port 7356; levels in dBFS, calibrated to S9.
+        gqrx_note = QLabel(self.tr("GQRX → Tools → Remote control must be on. GQRX is not hamlib: the app "
+                                   "speaks its own protocol. Its level is in dBFS and depends on the SDR's gain, "
+                                   "so choose the dBFS that reads as S9."))
+        gqrx_note.setWordWrap(True)
+        gqrx_note.setEnabled(False)
+        self.gqrx_host = QLineEdit()
+        self.gqrx_port = QSpinBox()
+        self.gqrx_port.setRange(1, 65535)
+        self.s9_dbfs = QDoubleSpinBox()
+        self.s9_dbfs.setRange(-160.0, 0.0)
+        self.s9_dbfs.setDecimals(1)
+        self.s9_dbfs.setSingleStep(1.0)
+        self.s9_dbfs.setSuffix(" dBFS")
+        self.s9_dbfs.setToolTip(self.tr("GQRX's signal level that the S-meter shows as S9 "
+                                        "(6 dB per S unit below it). ⟳ Test connection shows the current dBFS."))
+        self.gqrx_box = QFrame()
+        gq = QGridLayout(self.gqrx_box)
+        gq.setContentsMargins(24, 0, 0, 0)
+        gq.addWidget(gqrx_note, 0, 0, 1, 4)
+        gq.addWidget(QLabel(self.tr("Host : port")), 1, 0)
+        gq.addWidget(self.gqrx_host, 1, 1)
+        gq.addWidget(QLabel(":"), 1, 2)
+        gq.addWidget(self.gqrx_port, 1, 3)
+        gq.addWidget(QLabel(self.tr("S9 is")), 2, 0)
+        gq.addWidget(self.s9_dbfs, 2, 1)
+        gq.setColumnStretch(1, 1)
+        cat.addWidget(self.gqrx)
+        cat.addWidget(self.gqrx_box)
         outer.addWidget(self.cat_box)
 
         # Advanced timing
@@ -431,8 +470,12 @@ class RadioForm(QWidget):
         self.apply_button.clicked.connect(self.apply_suggestion)
         self.has_cat.toggled.connect(self._update_enabled)
         self.managed.toggled.connect(self._update_enabled)
-        for w in (self.name, self.civ, self.host):
+        for w in (self.name, self.civ, self.host, self.gqrx_host):
             w.textChanged.connect(self._changed)
+        self.gqrx_port.valueChanged.connect(self._changed)
+        self.s9_dbfs.valueChanged.connect(self._changed)
+        self.gqrx.toggled.connect(self._update_enabled)
+        self.gqrx.toggled.connect(self._changed)
         for c in (self.model, self.port, self.baud, self.bits, self.parity, self.stop, self.handshake):
             c.currentIndexChanged.connect(self._changed)
         self.port.editTextChanged.connect(self._changed)
@@ -459,7 +502,8 @@ class RadioForm(QWidget):
         self.test_area.setEnabled(cat)
         managed = self.managed.isChecked()
         self.managed_box.setEnabled(managed)
-        self.external_box.setEnabled(not managed)
+        self.external_box.setEnabled(self.external.isChecked())
+        self.gqrx_box.setEnabled(self.gqrx.isChecked())
         # Options that only make sense when launching rigctld (IDEA.md §7.2).
         for w in (self.retry, self.write_delay, self.post_write_delay):
             w.setEnabled(managed)
@@ -470,7 +514,8 @@ class RadioForm(QWidget):
         try:
             self.name.setText(v["name"] or "")
             self.has_cat.setChecked(bool(v["has_cat"]))
-            (self.external if v["cat_backend"] == "external" else self.managed).setChecked(True)
+            gqrx = v["cat_protocol"] == PROTOCOL_GQRX
+            (self.gqrx if gqrx else self.external if v["cat_backend"] == "external" else self.managed).setChecked(True)
             _select_data(self.model, v["hamlib_model"])
             if v["hamlib_model"] is not None and self.model.findData(v["hamlib_model"]) < 0:
                 self.model.addItem(str(v["hamlib_model"]), v["hamlib_model"])
@@ -486,8 +531,12 @@ class RadioForm(QWidget):
             _select_data(self.stop, v["stop_bits"])
             _select_data(self.handshake, v["handshake"])
             self.civ.setText(v["civ_address"] or "")
-            self.host.setText(v["rigctld_host"] or "127.0.0.1")
-            self.tcp_port.setValue(int(v["rigctld_port"] or 4532))
+            host, port = v["rigctld_host"] or "127.0.0.1", int(v["rigctld_port"] or 4532)
+            self.host.setText("127.0.0.1" if gqrx else host)
+            self.tcp_port.setValue(4532 if gqrx else port)
+            self.gqrx_host.setText(host if gqrx else "127.0.0.1")
+            self.gqrx_port.setValue(port if gqrx else GQRX_PORT)
+            self.s9_dbfs.setValue(float(v["s9_dbfs"] if v["s9_dbfs"] is not None else DEFAULT_S9_DBFS))
             self.poll_freq.setValue(v["poll_freq_ms"])
             self.poll_level.setValue(v["poll_level_ms"])
             self.debounce.setValue(v["debounce_ms"])
@@ -518,6 +567,8 @@ class RadioForm(QWidget):
             "name": self.name.text().strip(),
             "has_cat": int(self.has_cat.isChecked()),
             "cat_backend": "managed" if self.managed.isChecked() else "external",
+            "cat_protocol": PROTOCOL_GQRX if self.gqrx.isChecked() else PROTOCOL_RIGCTLD,
+            "s9_dbfs": self.s9_dbfs.value(),
             "hamlib_model": self._model_number(),
             "serial_port": self.port.currentText().strip() or None,
             "baud": self.baud.currentData(),
@@ -526,8 +577,8 @@ class RadioForm(QWidget):
             "stop_bits": self.stop.currentData(),
             "handshake": self.handshake.currentData(),
             "civ_address": self.civ.text().strip() or None,
-            "rigctld_host": self.host.text().strip() or "127.0.0.1",
-            "rigctld_port": self.tcp_port.value(),
+            "rigctld_host": (self.gqrx_host if self.gqrx.isChecked() else self.host).text().strip() or "127.0.0.1",
+            "rigctld_port": (self.gqrx_port if self.gqrx.isChecked() else self.tcp_port).value(),
             "poll_freq_ms": self.poll_freq.value(),
             "poll_level_ms": self.poll_level.value(),
             "debounce_ms": self.debounce.value(),
@@ -573,6 +624,8 @@ class RadioForm(QWidget):
             self.test_result.setText("✗ " + self.tr("No answer: {error}").format(error=result.get("error", "")))
             return
         level = format_s_meter(result["level_db"]) if result.get("strength") else self.tr("no S level")
+        if "dbfs" in result:
+            level += f" ({result['dbfs']:.1f} dBFS)"
         self.test_result.setText(
             self.tr("✓ {khz} kHz · {mode} · {level} — average response {latency} ms → suggested polling {poll} ms").format(
                 khz=format_khz(result["freq_hz"]), mode=result["mode"], level=level,

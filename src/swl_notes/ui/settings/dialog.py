@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, Qt, QTime, QTimer, QUrl, Signal
+from PySide6.QtCore import QByteArray, QCoreApplication, Qt, QTime, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtMultimedia import QAudioFormat, QAudioSource, QMediaDevices
 from PySide6.QtWidgets import (
@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from swl_notes.audio import pipewire
 from swl_notes.domain.dial import DAYS_SETTING as DIAL_DAYS
 from swl_notes.domain.dial import DEFAULT_DAYS as DIAL_DEFAULT_DAYS
 from swl_notes.audio.recorder import plan_capture
@@ -42,6 +43,10 @@ from swl_notes.ui.settings.forms import AntennaForm, ListenerForm, LocationForm,
 
 LANGUAGES_SETTING = "suggested_languages"
 SAMPLE_RATES = (16000, 22050, 24000, 48000)
+
+
+def gqrx_input_label() -> str:
+    return QCoreApplication.translate("AudioTab", "GQRX output (PipeWire)")
 
 
 @dataclass
@@ -285,6 +290,8 @@ class AudioTab(QWidget):
         self.input.addItem(self.tr("System default"), "")
         for dev in QMediaDevices.audioInputs():
             self.input.addItem(dev.description(), bytes(dev.id()).decode(errors="replace"))
+        if pipewire.available():
+            self.input.addItem(gqrx_input_label(), pipewire.PipeWireStream(pipewire.GQRX_NODE).id)
         self.output.addItem(self.tr("System default"), "")
         for dev in QMediaDevices.audioOutputs():
             self.output.addItem(dev.description(), bytes(dev.id()).decode(errors="replace"))
@@ -329,11 +336,22 @@ class AudioTab(QWidget):
         return QMediaDevices.defaultAudioInput()
 
     def _input_changed(self) -> None:
+        stream = pipewire.stream_from_id(self.input.currentData() or "")
+        if stream is not None:
+            self.test_button.setChecked(False)
+        self.test_button.setEnabled(stream is None)
         if self.meter.running:
             self.meter.start(self.device())
         self._update_note()
 
     def _update_note(self) -> None:
+        stream = pipewire.stream_from_id(self.input.currentData() or "")
+        if stream is not None:
+            self.capture_note.setText(self.tr(
+                "Records only {program}'s own output through PipeWire (no other desktop sounds), "
+                "mono at {rate} kHz. {program} must be playing audio.").format(
+                program=stream.node, rate=f"{self.rate.currentData() / 1000:g}"))
+            return
         dev = self.device()
         if dev.isNull():
             self.capture_note.setText(self.tr("No recording device found."))
@@ -366,7 +384,7 @@ class AudioTab(QWidget):
         index = self.rate.findData(store.get_int_setting("rec_sample_rate", 24000))
         self.rate.setCurrentIndex(index if index >= 0 else self.rate.findData(24000))
         self.normalize.setChecked(store.get_setting("rec_normalize", "0") == "1")
-        self._update_note()
+        self._input_changed()
 
     def save(self, store: Store) -> None:
         store.set_setting("audio_input", self.input.currentData() or "")

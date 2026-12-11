@@ -20,7 +20,9 @@ other file. Interface in English and Spanish.
 - **CAT through hamlib** (`rigctld`): frequency, mode and live S-meter, using a `rigctld` you
   already run or one SWL Notes starts for you (⚙ → Radios). Receive only: SWL Notes never sends
   PTT or any transmit command.
-- **Recordings** in FLAC from any audio input (optional normalization to −1 dBFS), plus images and
+- **GQRX** (Linux SDR) through its own remote control (Tools → Remote control, port 7356): GQRX is
+  not hamlib, so SWL Notes speaks its protocol, with an "S9 = … dBFS" calibration for the S-meter.
+- **Recordings** in FLAC from any audio input, or only GQRX's output through PipeWire (optional normalization to −1 dBFS), plus images and
   other files by drag and drop or Ctrl+V.
 - **Export** to CSV, ADIF (`.adi`/`.adx`) and a readable text log, by year, month, session, band
   or date range, optionally as a ZIP with the attachments.

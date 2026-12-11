@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from swl_notes.cat.config import cat_config_from_row
 from swl_notes.cat.controller import CONNECTED, CONNECTING, ERROR, OFF, CatController
 from swl_notes.audio.flac import normalize_flac
+from swl_notes.audio import pipewire
 from swl_notes.audio.player import AudioPlayer
 from swl_notes.audio.recorder import AudioRecorder
 from swl_notes.db.store import Listening, Store
@@ -43,7 +44,7 @@ from swl_notes.domain.suggestions import Suggestions
 from swl_notes.paths import PERSONAL_DICT_NAME
 from swl_notes.ui import theme
 from swl_notes.ui.fields import default_languages
-from swl_notes.ui.settings.dialog import SettingsDialog, SettingsResult, suggested_languages
+from swl_notes.ui.settings.dialog import SettingsDialog, SettingsResult, gqrx_input_label, suggested_languages
 from swl_notes.ui.settings.wizard import FirstRunWizard, needs_first_run
 from swl_notes.ui.listening_panel import EDITING, NEW, VIEWING, ListeningPanel
 from swl_notes.ui.session_tree import BAND, LISTENING, MONTH, SESSION, YEAR, NodeKey, SessionTree, gap_text
@@ -699,6 +700,8 @@ class MainWindow(QMainWindow):
     # -- attachments ------------------------------------------------------------------
     def _refresh_audio_inputs(self) -> None:
         devices = [(d.description(), bytes(d.id()).decode(errors="replace")) for d in QMediaDevices.audioInputs()]
+        if pipewire.available():  # IDEA.md §7.3: GQRX's own output, not the whole desktop's sound
+            devices.append((gqrx_input_label(), pipewire.PipeWireStream(pipewire.GQRX_NODE).id))
         self.panel.set_audio_inputs(devices, self.store.get_setting("audio_input", "") or "")
 
     def _remember_audio(self) -> None:
@@ -706,6 +709,9 @@ class MainWindow(QMainWindow):
 
     def _input_device(self):
         wanted = self.panel.audio.currentData() or ""
+        stream = pipewire.stream_from_id(wanted)
+        if stream is not None:
+            return stream
         for dev in QMediaDevices.audioInputs():
             if wanted and bytes(dev.id()).decode(errors="replace") == wanted:
                 return dev

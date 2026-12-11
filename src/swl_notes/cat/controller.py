@@ -22,6 +22,7 @@ import time
 from PySide6.QtCore import QMetaObject, QObject, Qt, QThread, QTimer, Signal, Slot
 
 from swl_notes.cat.client import RigctldClient, RigError
+from swl_notes.cat.gqrx import GqrxClient
 from swl_notes.cat.config import CatBackend, RadioCatConfig
 from swl_notes.cat.managed import RigctldProcess
 from swl_notes.cat.modes import normalize_mode
@@ -34,6 +35,13 @@ MAX_SOFT_FAILURES = 3  # consecutive rig errors (RPRT ≠ 0) before treating the
 def hamlib_mode(mode: str) -> str:
     """Mode name to send with set_mode."""
     return mode.strip().upper()
+
+
+def make_client(cfg: RadioCatConfig, host: str, port: int) -> RigctldClient | GqrxClient:
+    """The client for the configured backend: GQRX's own protocol, or rigctld's."""
+    if cfg.backend == CatBackend.GQRX:
+        return GqrxClient(host, port, timeout_s=client_timeout_s(cfg), s9_dbfs=cfg.s9_dbfs)
+    return RigctldClient(host, port, timeout_s=client_timeout_s(cfg))
 
 
 def client_timeout_s(cfg: RadioCatConfig) -> float:
@@ -53,7 +61,7 @@ class CatWorker(QObject):
     def __init__(self) -> None:
         super().__init__()
         self.cfg: RadioCatConfig | None = None
-        self.client: RigctldClient | None = None
+        self.client: RigctldClient | GqrxClient | None = None
         self.process: RigctldProcess | None = None
         self.state = OFF
         self._timers_ready = False
@@ -133,7 +141,7 @@ class CatWorker(QObject):
                 self.process = RigctldProcess(cfg)
                 port = self.process.start()
                 host = self.process.host
-            self.client = RigctldClient(host, port, timeout_s=client_timeout_s(cfg))
+            self.client = make_client(cfg, host, port)
             self.client.connect()
             self._strength = cfg.poll_level_ms > 0 and self.client.supports_strength()
             self.client.get_freq()  # the radio answers, not only rigctld

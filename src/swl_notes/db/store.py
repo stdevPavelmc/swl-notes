@@ -192,7 +192,7 @@ class Store:
         "radio": {"name", "has_cat", "cat_backend", "hamlib_model", "serial_port", "baud", "data_bits",
                   "stop_bits", "parity", "handshake", "civ_address", "rigctld_host", "rigctld_port",
                   "poll_freq_ms", "poll_level_ms", "debounce_ms", "timeout_ms", "retry",
-                  "write_delay_ms", "post_write_delay_ms", "archived"},
+                  "write_delay_ms", "post_write_delay_ms", "cat_protocol", "s9_dbfs", "archived"},
         "antenna": {"name", "notes", "archived"},
     }
 

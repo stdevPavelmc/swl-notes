@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
-| **Versión del documento** | 33 (2026-12-10) |
+| **Versión del documento** | 34 (2026-12-10) |
 | **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
@@ -814,12 +814,13 @@ Todas las dependencias existen como paquetes de **Ubuntu 26.04**, así que no ha
 
 ### 7.2 CAT
 
-**Conexión.** La app siempre habla con `rigctld` por TCP. En cada radio se elige uno de dos modos:
+**Conexión.** La app habla por TCP con `rigctld` o con GQRX. En cada radio se elige uno de tres modos:
 
 | Modo | Qué hace la app | Se configura |
 |---|---|---|
 | **Gestionado** (por defecto) | Arranca su propio `rigctld` en un puerto local libre al seleccionar el radio, lo detiene al cambiar de radio o al salir, y lo reinicia si se cae (avisando en el indicador CAT) | Modelo hamlib (buscable, de `rigctl -l`), puerto serie, baudios, bits, paridad, stop, handshake y dirección CI-V |
 | **Externo** | Se conecta como **cliente** a un `rigctld` que ya está corriendo; nunca lo arranca ni lo detiene. Sirve para un radio en otra máquina o compartido con WSJT-X o fldigi | IP/host y puerto (por defecto `127.0.0.1:4532`) |
+| **GQRX** (Linux) | Se conecta al **control remoto de GQRX** (Herramientas → Control remoto). GQRX no usa hamlib: habla una copia reducida del protocolo *simple* de `rigctld` (sin respuestas extendidas `+`, sin `\get_level ?` ni `\get_info`), así que tiene su propio cliente. Tampoco tiene órdenes de transmisión | IP/host y puerto (por defecto `127.0.0.1:7356`) y **S9 = … dBFS** (por defecto −73) |
 
 **Tiempos** (por radio, en la sección *Avanzado*)
 
@@ -835,15 +836,17 @@ Todas las dependencias existen como paquetes de **Ubuntu 26.04**, así que no ha
 
 En modo externo, las opciones que solo tienen sentido al lanzar `rigctld` aparecen desactivadas.
 
-**Nivel S.** Se lee `STRENGTH` de hamlib, en dB relativos a S9 (cada unidad S son 6 dB).
+**Nivel S.** Se lee `STRENGTH` de hamlib, en dB relativos a S9 (cada unidad S son 6 dB). GQRX da
+`STRENGTH` en **dBFS**, que depende de la ganancia del SDR: se convierte con la calibración *S9 = …
+dBFS* del radio (*Probar conexión* muestra los dBFS actuales para ajustarla).
 
 **Modos.** Los modos de hamlib se agrupan así:
 
 | hamlib | SWL Notes |
 |---|---|
 | `AM`, `AMS`, `SAM` | AM |
-| `FM`, `FMN`, `WFM` | FM |
-| `CW`, `CWR` | CW |
+| `FM`, `FMN`, `WFM`, `WFM_ST`, `WFM_ST_OIRT` | FM |
+| `CW`, `CWR`, `CWU`, `CWL` | CW |
 | `LSB`, `PKTLSB` | LSB |
 | `USB`, `PKTUSB` | USB |
 | otros (`RTTY`, `DSB`…) | el nombre de hamlib tal cual |
@@ -860,6 +863,10 @@ defecto del radio.
 - **Formato**: **FLAC**, escrito en disco a medida que se graba, para no perder nada si la app se
   cierra de golpe.
 - **Tamaño**: unos 1,5 MB por minuto, así que una grabación de 2 minutos ocupa unos 3 MB.
+- **Salida de GQRX (PipeWire)**: en Linux con PipeWire, la entrada *Salida de GQRX* graba **solo el
+  audio que reproduce GQRX** (`pw-record --target GQRX`, sin recurrir a otra fuente si no está), no
+  el monitor de los altavoces, que mezclaría música o avisos del escritorio. PipeWire entrega mono a
+  la frecuencia elegida. Si GQRX no está reproduciendo, no se graba y se avisa.
 
 ### 7.4 Estructura del código
 
@@ -1376,6 +1383,7 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 59 | Tiempo escuchado (de sintonizar a guardar) en cada escucha; afinar dentro de la tolerancia no lo reinicia; en ADIF da `TIME_ON` y `TIME_OFF` | §4.3, §6 |
 | 60 | Dial de banda sobre el LED: registro (30 días, ±1 h) y EiBi (solo radiodifusión en onda corta); nombres abreviados, plegados o en siglas; clic para sintonizar | §4.3 |
 | 61 | Medidor S de aguja junto a los dígitos del LED, en lugar de las barras horizontales; mín/máx y media de 60 s bajo la escala | §4.6 |
+| 62 | Conexión GQRX con su propio cliente (no hamlib), S9 calibrable en dBFS; grabación de la salida de GQRX por PipeWire | §7.2, §7.3 |
 
 ---
 

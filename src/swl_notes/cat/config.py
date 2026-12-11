@@ -10,6 +10,13 @@ from enum import Enum
 class CatBackend(str, Enum):
     MANAGED = "managed"  # SWL Notes launches and stops its own rigctld
     EXTERNAL = "external"  # connect as a client to an already running rigctld
+    GQRX = "gqrx"  # GQRX's own remote control (not hamlib), Linux SDR receiver
+
+
+# How each backend is stored in the radio table: (cat_backend, cat_protocol). GQRX is a client
+# connection like "external", with its own protocol (migration v8 added the column).
+PROTOCOL_RIGCTLD = "rigctld"
+PROTOCOL_GQRX = "gqrx"
 
 
 PARITIES = ("None", "Odd", "Even", "Mark", "Space")
@@ -34,6 +41,9 @@ class RadioCatConfig:
     host: str = "127.0.0.1"
     port: int = 4532
 
+    # GQRX: its level is in dBFS; this one reads as S9 on the meter.
+    s9_dbfs: float = -73.0
+
     # Timing (milliseconds).
     poll_freq_ms: int = 250
     poll_level_ms: int = 250
@@ -47,11 +57,18 @@ class RadioCatConfig:
 def cat_config_from_row(row) -> RadioCatConfig:
     """Build the CAT configuration from a ``radio`` table row (sqlite3.Row or dict)."""
     def get(key, default=None):
-        value = row[key]
+        try:
+            value = row[key]
+        except (KeyError, IndexError):
+            return default
         return default if value is None else value
 
+    backend = CatBackend(get("cat_backend", "managed"))
+    if get("cat_protocol", PROTOCOL_RIGCTLD) == PROTOCOL_GQRX:
+        backend = CatBackend.GQRX
     return RadioCatConfig(
-        backend=CatBackend(get("cat_backend", "managed")),
+        backend=backend,
+        s9_dbfs=float(get("s9_dbfs", -73.0)),
         hamlib_model=row["hamlib_model"],
         serial_port=row["serial_port"],
         baud=row["baud"],
