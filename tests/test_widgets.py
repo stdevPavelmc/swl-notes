@@ -397,3 +397,34 @@ def test_station_list_stays_open_until_choice_or_typing(qapp, monkeypatch):
     qapp.processEvents()
     assert not field.view().isVisible()  # the user's own text: no list over it
     field.hide()
+
+
+def test_needle_glides_and_rests(qapp):
+    from PySide6.QtCore import QCoreApplication, QElapsedTimer
+
+    meter = SMeter(clock=lambda: 0.0)
+    meter.set_available(True)
+    meter.show()
+    meter.add_level(-12, 0)
+    assert meter.needle_db < -12  # still on its way from S0
+    timer = QElapsedTimer()
+    timer.start()
+    while meter.glide.isActive() and timer.elapsed() < 2000:
+        QCoreApplication.processEvents()
+    assert meter.needle_db == -12
+    assert "60 s average" in meter.toolTip() and "green triangle" in meter.toolTip()
+    meter.reset()
+    while meter.glide.isActive() and timer.elapsed() < 4000:
+        QCoreApplication.processEvents()
+    assert meter.needle_db == -54  # back to rest
+    meter.close()
+
+
+def test_meter_sits_left_of_the_digits(qapp, tmp_path):
+    from swl_notes.ui.listening_panel import ListeningPanel
+    from swl_notes.ui.spell import SpellChecker
+
+    panel = ListeningPanel(SpellChecker(tmp_path / "d.txt"))
+    row = panel.freq.parentWidget().layout()
+    assert row.indexOf(panel.smeter) == 0 and row.indexOf(panel.freq) == 1
+    assert panel.freq.width() == panel.freq.content_width() < 500

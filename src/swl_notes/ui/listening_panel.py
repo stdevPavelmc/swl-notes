@@ -194,11 +194,15 @@ class ListeningPanel(QWidget):
         badges.addWidget(self.band_label)
         badges.addWidget(self.mode_badge)
         badges.addStretch(1)
+        self.smeter = SMeter()  # IDEA.md §4.6: the needle meter, left of the digits
         led_row = QHBoxLayout(led_panel)
         led_row.setContentsMargins(4, 4, 10, 4)
-        led_row.addWidget(self.freq, 1)
+        led_row.addWidget(self.smeter)
+        led_row.addWidget(self.freq)
+        led_row.addStretch(1)
         led_row.addLayout(badges)
         self.freq.setFixedHeight(72)
+        self.freq.setFixedWidth(self.freq.content_width())  # no empty margins around the digits
         self.record_button = TransportButton("record")
         self.play_button = TransportButton("play")
         display_row = QHBoxLayout()
@@ -209,8 +213,6 @@ class ListeningPanel(QWidget):
         self.dial = BandDial()  # IDEA.md §4.3: above the LED display
         freq_row.addWidget(self.dial)
         freq_row.addLayout(display_row)
-        self.smeter = SMeter()
-        freq_row.addWidget(self.smeter)
         self.smeter.levelsChanged.connect(self._on_levels)
 
         # Listening data

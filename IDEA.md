@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
-| **Versión del documento** | 32 (2026-12-10) |
+| **Versión del documento** | 33 (2026-12-10) |
 | **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
@@ -278,12 +278,15 @@ Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
 
 **Medidor S** (solo si el radio informa del nivel por CAT)
 
-- Escala: S1 … S9 | +10 +20 +40 +60 dB. La zona por encima de S9 va sombreada.
-- Dos barras: **actual** (brillante) y **media de los últimos 60 s** (tenue). La media **se reinicia
-  al cambiar de frecuencia**.
-- Marcas de **mínimo** y **pico** de la ventana de 60 s. El texto muestra *actual · media · mín · pico*.
+- **Medidor de aguja** en el panel del LED, a la izquierda de los dígitos (que ya no dejan espacio
+  vacío a los lados): solo la escala S en arco, S1 … S9 en blanco y +20 +40 +60 dB en azul.
+- La **aguja roja** sigue el nivel del radio y se desliza hasta él como una aguja real.
+- Bajo la escala, **marcas amarillas** de **mínimo** y **máximo** y un **triángulo verde** en la
+  **media móvil de los últimos 60 s**. Todo **se reinicia al cambiar de frecuencia** y vuelve a
+  contar hacia los 60 s.
+- El texto *actual · media · mín · pico* va en el tooltip.
 - Al guardar se registran los cuatro valores.
-- Si el radio no informa del nivel, el medidor aparece desactivado con un tooltip que lo explica.
+- Si el radio no informa del nivel, el medidor aparece atenuado, con la aguja en reposo y un tooltip que lo explica.
 
 **SINPO** (siempre visible, con o sin CAT)
 
@@ -1372,6 +1375,7 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 58 | Grabaciones con nombre legible `frecuencia_estación_duración_AAAAMMDD-HHMMz_NNN.flac` (contador por estación); el resto de adjuntos mantiene `L000123_…` | §8.1 |
 | 59 | Tiempo escuchado (de sintonizar a guardar) en cada escucha; afinar dentro de la tolerancia no lo reinicia; en ADIF da `TIME_ON` y `TIME_OFF` | §4.3, §6 |
 | 60 | Dial de banda sobre el LED: registro (30 días, ±1 h) y EiBi (solo radiodifusión en onda corta); nombres abreviados, plegados o en siglas; clic para sintonizar | §4.3 |
+| 61 | Medidor S de aguja junto a los dígitos del LED, en lugar de las barras horizontales; mín/máx y media de 60 s bajo la escala | §4.6 |
 
 ---
 

@@ -27,17 +27,17 @@
     <context>
         <name>AttachmentsArea</name>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="232" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="231" />
             <source>🎙 Record  Ctrl+R</source>
             <translation>🎙 Grabar  Ctrl+R</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="233" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="232" />
             <source>📷 Image  Ctrl+I</source>
             <translation>📷 Imagen  Ctrl+I</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="242" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="241" />
             <source>Double click: open · Del: delete
 Drag, paste (Ctrl+V) or right click to add
 screen captures and files</source>
@@ -46,7 +46,7 @@ Arrastra, pega (Ctrl+V) o clic derecho
 para añadir capturas y archivos</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="256" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="255" />
             <source>Attachments ({n})</source>
             <translation>Adjuntos ({n})</translation>
         </message>
@@ -54,52 +54,52 @@ para añadir capturas y archivos</translation>
     <context>
         <name>AttachmentsList</name>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="129" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="128" />
             <source>Recording #{n}</source>
             <translation>Grabación #{n}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="131" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="130" />
             <source>Image #{n}</source>
             <translation>Imagen #{n}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="132" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="131" />
             <source>File #{n}</source>
             <translation>Archivo #{n}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="141" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="140" />
             <source>unsaved</source>
             <translation>sin guardar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="178" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="177" />
             <source>Open</source>
             <translation>Abrir</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="179" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="178" />
             <source>Rename…</source>
             <translation>Renombrar…</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="180" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="179" />
             <source>Open folder</source>
             <translation>Abrir carpeta</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="181" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="180" />
             <source>Delete…</source>
             <translation>Eliminar…</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="183" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="182" />
             <source>Paste</source>
             <translation>Pegar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="186" />
+            <location filename="../src/swl_notes/ui/widgets/attachments.py" line="185" />
             <source>Add files…</source>
             <translation>Añadir archivos…</translation>
         </message>
@@ -986,88 +986,88 @@ doble clic para escribir la frecuencia.</translation>
             <translation>Audio rec</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="238" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="240" />
             <source>Listened time</source>
             <translation>Tiempo escuchado</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="241" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="243" />
             <source>Comments… (Enter = new line, Ctrl+Enter = save)</source>
             <translation>Comentarios… (Enter = nueva línea, Ctrl+Enter = guardar)</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="245" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="247" />
             <source>Station</source>
             <translation>Estación</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="246" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="248" />
             <source>Mode · Language</source>
             <translation>Modo · Idioma</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="247" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="249" />
             <source>Comments</source>
             <translation>Comentarios</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="259" />
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="449" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="261" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="451" />
             <source>Discard</source>
             <translation>Descartar</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="260" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="262" />
             <source>Save  (Ctrl+Enter)</source>
             <translation>Guardar  (Ctrl+Enter)</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="340" />
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="347" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="342" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="349" />
             <source>Listened {time}</source>
             <translation>Escuchado {time}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="342" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="344" />
             <source>Time since you tuned in to this frequency; it is saved with the listening.
 Tuning more than the station tolerance away starts it again.</source>
             <translation>Tiempo desde que sintonizaste esta frecuencia; se guarda con la escucha.
 Si te alejas más que la tolerancia de estación, vuelve a empezar.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="348" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="350" />
             <source>Time from tuning in to saving this listening.</source>
             <translation>Tiempo desde que se sintonizó hasta que se guardó esta escucha.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="365" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="367" />
             <source>This radio has no CAT control.</source>
             <translation>Este radio no tiene control CAT.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="366" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="368" />
             <source>Connecting to {radio}…</source>
             <translation>Conectando con {radio}…</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="367" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="369" />
             <source>CAT connected to {radio}.</source>
             <translation>CAT conectado con {radio}.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="368" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="370" />
             <source>CAT error with {radio}: {detail}
 Retrying automatically; click to retry now.</source>
             <translation>Error CAT con {radio}: {detail}
 Se reintenta solo; haz clic para reintentar ahora.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="402" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="404" />
             <source>System default</source>
             <translation>Predeterminado del sistema</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/listening_panel.py" line="449" />
+            <location filename="../src/swl_notes/ui/listening_panel.py" line="451" />
             <source>Cancel  (Esc)</source>
             <translation>Cancelar  (Esc)</translation>
         </message>
@@ -1966,29 +1966,36 @@ Quedan en multimedia/.pending y se ofrecerán de nuevo.</translation>
     <context>
         <name>SMeter</name>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="55" />
+            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="68" />
+            <source>S-meter</source>
+            <translation>Medidor S</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="79" />
             <source>The signal meter works with radios that report their level by CAT.</source>
             <translation>El medidor de señal funciona con radios que informan de su nivel por CAT.</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="76" />
+            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="122" />
             <source>no reading</source>
             <translation>sin lectura</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="76" />
+            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="122" />
             <source>S-meter: needs a radio with CAT</source>
             <translation>Medidor S: necesita un radio con CAT</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="77" />
+            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="123" />
             <source>now {now} · 60 s average {avg} · min {min} · peak {peak}</source>
             <translation>ahora {now} · media 60 s {avg} · mín {min} · pico {peak}</translation>
         </message>
         <message>
-            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="100" />
-            <source>Signal</source>
-            <translation>Señal</translation>
+            <location filename="../src/swl_notes/ui/widgets/smeter.py" line="130" />
+            <source>Yellow ticks: lowest and highest level · green triangle: 60 s average.
+They start again when the frequency changes.</source>
+            <translation>Marcas amarillas: nivel mínimo y máximo · triángulo verde: media de 60 s.
+Vuelven a empezar al cambiar de frecuencia.</translation>
         </message>
     </context>
     <context>

@@ -131,6 +131,12 @@ class FrequencyDisplay(QWidget):
         margin = max(6.0, (self.width() - total) / 2)
         return h, w, dot, margin
 
+    def content_width(self) -> int:
+        """Width of the digits and the unit at the fixed height, with a small margin."""
+        h = self.height() - 8 if self.maximumHeight() == self.minimumHeight() else 64
+        w, dot, unit = h * 0.58, h * 0.055 * 3.4, h * 0.45
+        return int(DIGITS * w + len(DOT_AFTER) * dot + unit + 16)
+
     def digit_rect(self, position: int) -> QRectF:
         h, w, dot, x = self._metrics()
         for i in range(position):
