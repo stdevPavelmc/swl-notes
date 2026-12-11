@@ -271,3 +271,129 @@ def test_sinpo_help_has_itu_table_and_meter_levels(qapp):
                  "lowest of S, I, N and P"):
         assert text in html
     assert html.count("<tr>") == 6 + 6
+
+
+def test_band_picker_keyboard_and_click(qapp):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+
+    from swl_notes.domain.bands import band_columns
+    from swl_notes.ui.widgets.band_picker import BandPicker
+
+    picker = BandPicker(band_columns("2"), "31m", "2")
+    chosen = []
+    picker.chosen.connect(chosen.append)
+    assert picker.row(*picker.cursor).choice.code == "31m"
+    assert not picker.find("LW").choice.available and "Region 2" in picker.find("LW").toolTip()
+
+    def key(k):
+        picker.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, k, Qt.KeyboardModifier.NoModifier))
+
+    key(Qt.Key.Key_Up)
+    assert picker.row(*picker.cursor).choice.code == "41m"
+    for _ in range(4):
+        key(Qt.Key.Key_Up)  # 49m, 60m, then 75m is skipped (not in Region 2): 90m, 120m
+    assert picker.row(*picker.cursor).choice.code == "120m"
+    key(Qt.Key.Key_Right)
+    assert picker.row(*picker.cursor).choice.code == "60m-ham"  # same row on the right
+    key(Qt.Key.Key_Return)
+    assert [c.code for c in chosen] == ["60m-ham"]
+    picker.find("FM").clicked.emit(picker.find("FM").choice)
+    assert chosen[-1].start_hz == 88_000_000
+
+
+def test_band_box_tunes_and_sets_mode(qapp, tmp_path):
+    from swl_notes.ui.listening_panel import ListeningPanel
+    from swl_notes.ui.spell import SpellChecker
+
+    panel = ListeningPanel(SpellChecker(tmp_path / "d.txt"))
+    panel.region = "2"
+    panel.freq.set_frequency_hz(9_930_000)
+    edited, modes = [], []
+    panel.freq.edited.connect(edited.append)
+    panel.modeChosen.connect(modes.append)
+    picker = panel.open_band_picker()
+    try:
+        assert picker.current_code == "31m"
+        row = picker.find("40m-ham")
+        row.clicked.emit(row.choice)
+    finally:
+        picker.close()
+    assert panel.freq.frequency_hz() == 7_000_000 and edited == [7_000_000]
+    assert panel.modulation.value() == "LSB" and panel.modulation.touched and modes == ["LSB"]
+    assert panel.band_label.text() == "40m" and panel.mode_badge.text() == "LSB" and panel.dirty
+
+
+def test_sinpo_scale_hint(qapp):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QFocusEvent, QKeyEvent
+
+    from swl_notes.ui.fields import SinpoField
+
+    field = SinpoField()
+    s_box, i_box = field.boxes[0], field.boxes[1]
+    field.eventFilter(s_box, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.TabFocusReason))
+    assert field.hint.isVisible() and field.hint_index == 0
+    text = field.hint.text()
+    assert "Signal strength" in text and "Barely audible" in text and "S9+10 dB" in text
+    s_box.setText("4")
+    field._typed(0, "4")  # focus moves on to I
+    assert "<tr style='font-weight:bold'><td align='center'>&nbsp;4&nbsp;</td><td>Good</td>" in field.hint_html(0)
+    field.eventFilter(i_box, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.OtherFocusReason))
+    assert field.hint_index == 1 and "Interference" in field.hint.text() and "Severe" in field.hint.text()
+    field.eventFilter(s_box, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.OtherFocusReason))
+    assert field.hint.isVisible()  # leaving S after the cursor moved to I: the I guide stays
+    override = QKeyEvent(QEvent.Type.ShortcutOverride, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier)
+    assert field.eventFilter(i_box, override) and override.isAccepted()  # Esc is not "discard" here
+    field.eventFilter(i_box, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
+    assert not field.hint.isVisible()
+    override = QKeyEvent(QEvent.Type.ShortcutOverride, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier)
+    assert not field.eventFilter(i_box, override)  # guide closed: the next Esc discards as usual
+    field.eventFilter(i_box, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.MouseFocusReason))
+    field.eventFilter(i_box, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.MouseFocusReason))
+    assert not field.hint.isVisible()
+
+
+def test_station_list_stays_open_until_choice_or_typing(qapp, monkeypatch):
+    from datetime import UTC, datetime
+
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
+
+    from swl_notes.db.store import StationCandidate
+    from swl_notes.ui.fields import StationField
+
+    field = StationField()
+    field.show()
+    cands = [StationCandidate("Radio Rebelde", 5_025_000, datetime(2026, 12, 1, tzinfo=UTC), "AM", "Spanish")]
+    field.set_candidates(cands)  # only the log's stations, no EiBi
+    field.focusInEvent(QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.MouseFocusReason))
+    qapp.processEvents()
+    assert field.view().isVisible()
+    field.set_candidates(list(cands))  # a refresh with the same stations leaves it open
+    qapp.processEvents()
+    assert field.view().isVisible()
+
+    def key(text, k):
+        return QKeyEvent(QEvent.Type.KeyPress, k, Qt.KeyboardModifier.NoModifier, text)
+
+    assert not field.eventFilter(field.view(), key("", Qt.Key.Key_Down))  # arrows stay in the list
+    assert field.eventFilter(field.view(), key("W", Qt.Key.Key_W))  # typing: closes it, goes to the field
+    qapp.processEvents()
+    assert not field.view().isVisible() and field.text() == "W" and not field.is_auto
+
+    field.set_value("")
+    field.set_auto("UNID")  # e.g. a new frequency: automatic value again
+    monkeypatch.setattr(field, "hasFocus", lambda: True)  # already in the field: a click opens it again
+    click = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(5, 5), QPointF(5, 5), Qt.MouseButton.LeftButton,
+                        Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    field.eventFilter(field.lineEdit(), click)
+    qapp.processEvents()
+    assert field.view().isVisible()
+    field.eventFilter(field.view(), key("T", Qt.Key.Key_T))  # replaces the automatic value
+    assert field.text() == "T" and not field.is_auto
+    field.set_value("Typed by me")
+    field.eventFilter(field.lineEdit(), click)
+    qapp.processEvents()
+    assert not field.view().isVisible()  # the user's own text: no list over it
+    field.hide()

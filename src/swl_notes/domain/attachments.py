@@ -15,13 +15,13 @@ import re
 import shutil
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
 from swl_notes.db.store import Attachment, Store
 from swl_notes.domain.deletion import DeletionPlan, DeletionResult, DeletionService, qt_move_to_trash
-from swl_notes.domain.formats import utc_now
+from swl_notes.domain.formats import format_khz, utc_now
 from swl_notes.paths import ATTACHMENT_TAGS, MEDIA_DIR, media_rel_path
 
 PENDING_DIR = f"{MEDIA_DIR}/.pending"
@@ -49,6 +49,34 @@ def audio_info(path: Path) -> tuple[float | None, int | None]:
         return info.frames / info.samplerate, info.samplerate
     except Exception:  # noqa: BLE001 - a damaged file must not break the panel
         return None, None
+
+
+UNSAFE_CHARS = re.compile(r'[\\/:*?"<>|,;\x00-\x1f]')  # (, and ; would also split CSV lists)
+
+
+def station_slug(station: str) -> str:
+    """``Radio Martí`` → ``Radio-Martí``: spaces become ``-``; characters no file system accepts, and
+    ``,`` ``;``, are dropped (``WTWW Lebanon, TN`` → ``WTWW-Lebanon-TN``)."""
+    text = UNSAFE_CHARS.sub("", station.strip())
+    text = re.sub(r"[\s_]+", "-", text)
+    text = re.sub(r"-{2,}", "-", text).strip("-.")
+    return text[:60] or "UNID"
+
+
+def duration_tag(seconds: float | None) -> str:
+    """``02m`` (rounded minutes); under a minute, ``45s``."""
+    seconds = max(0, round(seconds or 0))
+    return f"{seconds:02d}s" if seconds < 60 else f"{round(seconds / 60):02d}m"
+
+
+def recording_name(freq_hz: int, station: str, seconds: float | None, started_utc: datetime, counter: int,
+                   suffix: str = ".flac") -> str:
+    """``1180_Radio-Martí_02m_20261210-0113z_001.flac`` (IDEA.md §8.1)."""
+    return (f"{format_khz(freq_hz)}_{station_slug(station)}_{duration_tag(seconds)}_"
+            f"{started_utc.strftime('%Y%m%d-%H%M')}z_{counter:03d}{suffix.lower()}")
+
+
+RECORDING_PATTERN = re.compile(r"_(?P<station>[^_/]+)_\d{2}[ms]_\d{8}-\d{4}z_(?P<n>\d{3,})\.[^/.]+$")
 
 
 @dataclass
@@ -143,9 +171,11 @@ class AttachmentService:
         try:
             with self.store.transaction():
                 for f in files:
-                    index = self._next_index(listening_id, listening.created_utc, f.kind)
-                    suffix = f.path.suffix
-                    rel = media_rel_path(listening_id, listening.created_utc, f.kind, index, suffix)
+                    if self.is_recording(f):
+                        rel = self._recording_rel_path(listening, f.created_utc, f.duration_s, f.path.suffix)
+                    else:
+                        index = self._next_index(listening_id, listening.created_utc, f.kind)
+                        rel = media_rel_path(listening_id, listening.created_utc, f.kind, index, f.path.suffix)
                     target = self.data_dir / rel
                     target.parent.mkdir(parents=True, exist_ok=True)
                     os.replace(f.path, target)
@@ -161,6 +191,56 @@ class AttachmentService:
                     os.replace(target, original)
             raise
         return ids
+
+    @staticmethod
+    def is_recording(f: PendingFile) -> bool:
+        """Made with the app's recorder (an audio file brought from the PC keeps its own label)."""
+        return f.kind == "audio" and f.label is None and f.path.suffix.lower() == AUDIO_SUFFIX
+
+    def _recording_rel_path(self, listening, ended_utc: datetime, seconds: float | None, suffix: str) -> str:
+        """``multimedia/YYYY/MM/DD/1180_Radio-Martí_02m_20261210-0113z_001.flac``; the counter
+        numbers the recordings of each station across the whole log."""
+        folder = media_rel_path(listening.id, listening.created_utc, "audio", 1, ".x").rsplit("/", 1)[0]
+        slug = station_slug(listening.station)
+        used = [int(m.group("n")) for rel in self.store.recording_paths()
+                if (m := RECORDING_PATTERN.search(rel)) and m.group("station").casefold() == slug.casefold()]
+        started = ended_utc - timedelta(seconds=seconds or 0)
+        counter = max(used, default=0) + 1
+        while True:
+            rel = f"{folder}/{recording_name(listening.freq_hz, slug, seconds, started, counter, suffix)}"
+            if not (self.data_dir / rel).exists():  # e.g. a deleted recording whose trash failed
+                return rel
+            counter += 1
+
+    def rename_old_recordings(self) -> list[tuple[str, str]]:
+        """Give recordings saved with the old names (``L000123_rec1.flac``) the readable ones.
+
+        Oldest first, so the counters follow the order of the log. Audio brought from the PC (its
+        label is a file name) keeps its name. A missing or busy file is left as it is. Safe to run
+        on every start: once renamed, nothing matches any more. Returns (old, new) paths.
+        """
+        done = []
+        for att in self.store.old_recordings():
+            if att.label and att.label.lower().endswith(AUDIO_SUFFIXES):
+                continue
+            listening = self.store.get_listening(att.listening_id)
+            source = self.data_dir / att.rel_path
+            if listening is None or not source.is_file():
+                continue
+            rel = self._recording_rel_path(listening, att.created_utc, att.duration_s, source.suffix)
+            target = self.data_dir / rel
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(source, target)
+            except OSError:
+                continue
+            try:
+                self.store.set_attachment_path(att.id, rel)
+            except BaseException:
+                os.replace(target, source)
+                raise
+            done.append((att.rel_path, rel))
+        return done
 
     def _next_index(self, listening_id: int, created_utc: datetime, kind: str) -> int:
         """Next free number, also skipping files still on disk (a deleted one whose trash failed)."""

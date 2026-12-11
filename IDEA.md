@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 8 terminadas**: configuración, CAT en vivo, adjuntos, exportación con copia de seguridad y horarios EiBi. |
-| **Versión del documento** | 22 (2026-12-10) |
-| **Siguiente paso** | Fase 9 del plan (§11): idiomas y acabado |
+| **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
+| **Versión del documento** | 32 (2026-12-10) |
+| **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
 Este documento es la **fuente de verdad** del proyecto. Describe el estado final acordado. La
@@ -172,6 +172,32 @@ sigue al display (frecuencia y modo). En *Editando* la escucha antigua queda **d
 radio: girar el dial no cambia lo que se está corrigiendo. El CAT siempre usa el radio **en uso**
 (el recordado en la fila de equipo), no el de la escucha que se está viendo.
 
+**Dial de banda.** Entre la línea Ubicación · Radio · Antena y el display LED, a todo el ancho y
+con la altura aproximada del LED, un dial clásico de la banda actual:
+
+- Escala horizontal de la banda más un 15 % a cada lado (sombreado). Marcas altas en los MHz exactos,
+  medianas con frecuencia (kHz) en los 100 kHz y cortas en los 50 kHz; en bandas muy anchas o muy
+  estrechas los pasos se adaptan (como mucho 40 marcas cortas, etiquetas a 48 px como mínimo).
+- Debajo, las estaciones: en verde las del registro oídas en los últimos 30 días (configurable en
+  *General → Historial del dial*) a menos de una hora de la hora actual; en ámbar las de EiBi en el
+  aire ahora, **solo radiodifusión y solo en onda corta (1,7–30 MHz)**: nunca en LW ni MW, y sin
+  utilitarias, digitales (DRM), militares, Volmet, meteo, numéricas, interferidoras, etc.
+- Los nombres se acortan si chocan: completo → abreviado (*Radio* = *R.*, *Voice of* = *Vo.*,
+  *International* = *Int.*…) → abreviado en dos líneas (partido en un espacio) → siglas (*RRI*; un
+  indicativo inicial como *WRMI* se queda solo). Tres filas; las del registro eligen primero. Si no
+  cabe ni así, queda un punto en la escala.
+- Una sombra roja con línea fina marca la posición del receptor.
+- Clic en un nombre sintoniza esa estación; clic en la línea o en una frecuencia sintoniza allí
+  (redondeado); clic en un punto abre un menú con las estaciones. El CAT sigue como al teclear.
+- Los comentarios ocupan la mitad de alto que antes; el espacio sobrante va a los adjuntos.
+
+**Tiempo escuchado.** Junto al SINPO, *Escuchado 03:12* cuenta en vivo desde que se sintonizó la
+frecuencia. Afinar dentro de la tolerancia de estación (±5 kHz) sigue contando; alejarse más, empezar
+una escucha nueva (tras guardar) o abrir una en *Viendo* lo reinicia. Al guardar se anota como
+`listened_s` (de sintonizar a guardar); *Editando* conserva el valor guardado, y *Viendo* y *Editando*
+lo muestran en gris (*Escuchado 12 min*). Se usa en el tooltip del árbol y en las exportaciones (CSV
+`listened_min`, ADIF `TIME_ON`/`TIME_OFF`, Human Text *2113z (12 min)*).
+
 ### 4.4 Árbol de sesiones
 
 Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
@@ -234,6 +260,17 @@ Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
 - **Teclado**: ←→ elige el dígito, ↑↓ lo cambia, y se puede escribir un valor en kHz y pulsar Enter.
 - **Doble clic** abre un campo para escribir la frecuencia directamente.
 - A la derecha del display se muestran la **banda** y el **modo** actuales.
+- **Lista de bandas**: cualquier clic (izquierdo o derecho) en el recuadro de la banda, o Ctrl+B,
+  abre un panel con el mismo estilo LED y dos columnas:
+  - **Radiodifusión**: LW, MW, 120m … 11m, **CB** y **FM**; en **AM** (FM en FM).
+  - **Radioaficionado (HF)**: 160m … 10m; **LSB** por debajo de 10 MHz y **USB** por encima (60m
+    en USB, por convención).
+  - Cada fila muestra la banda, sus límites en kHz **según la región UIT** del radioescucha y el
+    modo. Las bandas que no existen en esa región (en la Región 2, LW y 75m) se ven en gris, no se
+    pueden elegir y su tooltip lo explica; la banda actual va resaltada.
+  - Elegir una banda **sintoniza su borde inferior** con su modo (LW y MW, en su primer canal:
+    153 / 531 kHz, o 530 kHz en la Región 2), como si el usuario lo hubiera escrito; con CAT, el
+    radio la sigue. Teclado: flechas, Enter y Esc. Funciona en los tres modos del panel.
 - **Con CAT**, la frecuencia se lee del radio y los cambios hechos en el display se envían al radio
   (§7.2).
 
@@ -255,6 +292,11 @@ Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
   y no se puede editar. Una escucha guardada antes de esta regla se muestra tal como se guardó, y
   O se recalcula en cuanto se cambia un dígito.
 - Es **opcional**: se puede guardar sin rellenarlo; si se rellena, hacen falta S, I, N y P.
+- **Guía al escribir**: mientras el cursor está en S, I, N o P, debajo de la casilla aparece una
+  guía (estilo tooltip) con el nombre de esa letra y su escala de 5 a 1, con las palabras de la
+  tabla ⓘ; en S, también los niveles del medidor S. La fila del dígito escrito (o sugerido, en S)
+  va en negrita. Desaparece al salir de la casilla o con **Esc**; ese Esc solo cierra la guía, no
+  descarta la escucha.
 - El botón **ⓘ** muestra la tabla UIT-R (como la de Wikipedia, *SINPO code*) y debajo la tabla de
   niveles S que se describe a continuación:
 
@@ -294,9 +336,8 @@ Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
 - La tolerancia (±5 kHz) se configura en ⚙ → General.
 
 **Emisoras según EiBi** (§5.5) — al poner el cursor en *Estación* (clic o Tab), si la lista EiBi tiene
-emisoras **en el aire** en esa frecuencia, fecha y hora UTC, el desplegable se abre solo (si el
-campo está vacío o con el valor automático; nunca tapa lo que escribió el usuario) y las muestra en
-un grupo propio, debajo de las del log:
+emisoras **en el aire** en esa frecuencia, fecha y hora UTC, las muestra en un grupo propio, debajo
+de las del log:
 
 ```
   De tu log
@@ -321,6 +362,13 @@ un grupo propio, debajo de las del log:
 - No cambia el relleno automático: sigue siendo la estación del log a ±5 kHz o `UNID`. EiBi solo
   propone; nunca escribe en el campo sin un clic del usuario.
 - Sin lista EiBi (nunca descargada y sin red), el grupo simplemente no aparece.
+
+**Cuándo se abre el desplegable**: al entrar en *Estación* (clic o Tab), o al hacer clic en ella si ya
+tenía el cursor, **si el campo está vacío o con el valor automático** y hay opciones (del log o de
+EiBi). Nunca tapa lo que escribió el usuario. Queda abierto —también si se refresca por detrás— hasta
+que el usuario **elige** una opción, **empieza a escribir** (la primera letra cierra la lista, va al
+campo y sustituye el valor automático), pulsa Esc o hace clic fuera. Las flechas y Enter siguen
+moviéndose por la lista.
 
 **Modo** — desplegable editable: **AM / FM / CW / LSB / USB**.
 
@@ -431,6 +479,8 @@ sugiere un intervalo de consulta, con un botón *Aplicar*.
 | Ctrl+R | Grabar / detener |
 | Ctrl+P | Reproducir / detener |
 | Ctrl+I | Añadir imagen |
+| Ctrl+B | Lista de bandas |
+| Ctrl+Shift+↑ / ↓ | Unir la sesión elegida en el árbol con la anterior / siguiente |
 | Ctrl+F | Buscar en el árbol |
 | Ctrl+Shift+E | Exportar… |
 | Ctrl+, | Configuración |
@@ -458,6 +508,13 @@ sugiere un intervalo de consulta, con un botón *Aplicar*.
   día y el mes en que **empezó** (`Sesión d31, 23:50z`).
 - La franja de modo muestra *"Sesión d1, 21:02z · última escucha hace 12 min"*, y se pone en ámbar
   cuando faltan menos de 5 minutos para que la siguiente escucha abra otra sesión.
+- **Unir sesiones**: si una sesión se interrumpió y quedó partida en dos, el menú contextual de una
+  sesión del árbol ofrece *Unir con la sesión anterior* (Ctrl+Shift+↑) y *Unir con la sesión
+  siguiente* (Ctrl+Shift+↓). Se puede cuando entre la última escucha de la primera y el inicio de
+  la segunda hay **1 h o menos** (aunque sean de días distintos) y las dos tienen la **misma
+  ubicación**; si no, la opción sale en gris con el motivo (*a 1 h 15 min (más de 1 h)*, *otra
+  ubicación*). Pide confirmación con las cifras; las escuchas de la segunda pasan a la primera, que
+  conserva su inicio, y la segunda desaparece. No se puede deshacer.
 
 ### 5.2 Plan de bandas
 
@@ -466,7 +523,11 @@ La banda de cada escucha se calcula a partir de su frecuencia, en este orden:
 1. **Bandas de radiodifusión**: LW, MW, 120m, 90m, 75m, 60m, 49m, 41m, 31m, 25m, 22m, 19m, 16m,
    15m, 13m, 11m y FM.
 2. **Bandas de radioaficionado**: 160m … 10m, 6m, 2m y 70cm.
-3. Si no encaja en ninguna: **Utilitaria**, con su rango en MHz.
+   Además, la **banda ciudadana (CB)**, 26 965–27 405 kHz en todas las regiones.
+3. **Fuera de banda**: si no está dentro de ninguna, pero está a **50 kHz o menos** del borde de una
+   banda de radiodifusión de onda corta (120m a 11m), cuenta como la más cercana. Así WTWW en
+   9930 kHz va a **31m** (9400–9900) y no a *9-10MHz*. LW, MW y FM conservan sus límites.
+4. Si no encaja en ninguna: **Utilitaria**, con su rango en MHz.
 
 **Región UIT.** Los límites dependen de la región del radioescucha, que se elige en
 ⚙ → Radioescucha: **Región 1** (Europa, África, Oriente Medio), **Región 2** (América), **Región 3**
@@ -607,9 +668,15 @@ UTF-8, RFC 4180, una fila por escucha. Los nombres de columna van siempre en ing
 archivo no cambie según el idioma de la interfaz.
 
 ```
-date_utc,time_utc,freq_khz,band,mode,station,language,sinpo,s_avg,s_now,s_min,s_peak,location,grid,radio,antenna,session,comments,attachments
-2026-02-01,21:05,5024.8,60m,AM,Radio Rebelde,Español,44344,S6,S7,S5,S8,Casa,FL03,FT-991A,Hilo largo,d1 21:02z,"Noticiero nacional, QSB lento",L000002_rec1.flac;L000002_img1.png
+date_utc,time_utc,listened_min,freq_khz,band,mode,station,language,sinpo,s_avg,s_now,s_min,s_peak,location,grid,radio,antenna,session,comments,attachments
+2026-02-01,21:05,7.5,5024.8,60m,AM,Radio Rebelde,Español,44344,S6,S7,S5,S8,Casa,FL03,FT-991A,Hilo largo,d1 21:02z,"Noticiero nacional, QSB lento",5024.8_Radio-Rebelde_02m_20260201-2105z_001.flac;L000002_img1.png
 ```
+
+- `listened_min`: tiempo escuchado en minutos con un decimal (vacío en escuchas anteriores).
+- **Una línea física por fila**: los saltos de línea de los comentarios se cambian por `\ ` y las
+  líneas en blanco se quitan (`Débil.⏎⏎Luego entra R. Rebelde.` → `Débil.\ Luego entra R. Rebelde.`).
+  RFC 4180 admite saltos dentro de comillas, pero muchas hojas de cálculo y herramientas se rompen.
+- Al guardar o editar una escucha, las líneas en blanco del final del comentario se eliminan.
 
 Opciones:
 - Separador `,` o `;` (con `;`, Excel y LibreOffice en español lo abren directamente).
@@ -623,7 +690,8 @@ acentos, como en *Radio Martí*) y en **`.adx`** (XML, UTF-8: los conserva con l
 
 | Campo ADIF | Origen |
 |---|---|
-| `QSO_DATE`, `TIME_ON` | Fecha y hora UTC de la escucha |
+| `QSO_DATE`, `TIME_ON` | Fecha y hora UTC en que se sintonizó (hora de guardado − tiempo escuchado); sin tiempo escuchado, la hora de la escucha |
+| `QSO_DATE_OFF`, `TIME_OFF` | Hora de guardado, solo si hay tiempo escuchado |
 | `FREQ` | Frecuencia en MHz (`5.0248`) |
 | `BAND` | Solo si es una banda definida en ADIF (de radioaficionado). Las de radiodifusión (`49m`) se omiten |
 | `MODE`, `SUBMODE` | `AM`, `FM`, `CW`; LSB/USB se exportan como `MODE=SSB` con `SUBMODE=LSB` o `USB` |
@@ -657,7 +725,7 @@ Legend for the radios/antennas:
 
 60m
 ===
-5010 - 2113z - WRMI Legends, English [RA/AA] S9+10dB SINPO: 44344 Wavescan program
+5010 - 2113z (12 min) - WRMI Legends, English [RA/AA] S9+10dB SINPO: 44344 Wavescan program
 5024.8 - 2118z - Radio Rebelde, Español [RB/AB] S7-9 SINPO: 34344 Noticiero / QSB lento
 5025 - 2121z - UNID [RA/AA] S3 sounds like arabic speech
 
@@ -838,12 +906,26 @@ se guarda dentro de la propia base de datos, así que no se usa `~/.config`.
 │   └── README.TXT
 └── multimedia/
     └── 2026/02/01/                  # fecha UTC de la escucha
-        ├── L000123_rec1.flac
-        ├── L000123_rec2.flac
+        ├── 5024.8_Radio-Rebelde_02m_20260201-2141z_001.flac   # grabaciones de la app
+        ├── 5024.8_Radio-Rebelde_01m_20260201-2150z_002.flac
+        ├── L000123_rec1.flac            # audio traído del PC
         ├── L000123_img1.png
         └── L000123_file1.pdf            # cualquier otro archivo adjunto
 ```
 
+- **Grabaciones** hechas con la app: `frecuencia_estación_duración_AAAAMMDD-HHMMz_NNN.flac`, por
+  ejemplo `1180_Radio-Martí_02m_20261210-0113z_001.flac`, para reconocerlas en la carpeta:
+  - frecuencia en kHz como en el árbol; estación con `-` en lugar de espacios y sin los caracteres
+    que no admiten los sistemas de archivos ni `,` `;` (se conservan los acentos; vacía → `UNID`);
+  - duración en minutos redondeados (`02m`), o en segundos si dura menos de un minuto (`45s`);
+  - fecha y hora UTC del **inicio** de la grabación, con sufijo `z`;
+  - `NNN`: contador de las grabaciones de esa estación en todo el log (001, 002…); nunca se reutiliza
+    un nombre que siga en disco.
+  - El nombre se fija al guardar la escucha; editar después la estación no renombra el archivo.
+  - Las grabaciones antiguas (`L000123_rec1.flac`) se renombran solas al arrancar, de la más antigua
+    a la más reciente (archivo y ruta en la base de datos a la vez; si un archivo falta o no se puede
+    mover, se deja como está).
+- Imágenes, otros archivos y el audio traído del PC siguen el esquema `L000123_img1.png`.
 - La base de datos guarda **rutas relativas**, así que la carpeta se puede mover o copiar a otro equipo.
 - Otra carpeta se puede indicar con `swl-notes --data-dir /ruta` o con la variable `SWL_NOTES_DIR`
   (útil para llevarla en un USB).
@@ -875,7 +957,8 @@ listening   (id, session_id, created_utc, updated_utc?,
              radio_id, antenna_id,                           -- pueden variar dentro de la sesión
              s_avg_db?, s_now_db?, s_min_db?, s_peak_db?,    -- solo con medidor S
              sinpo?, comments,
-             copied_from_id?)                                -- si se creó desde otra escucha
+             copied_from_id?,                                -- si se creó desde otra escucha
+             listened_s?)                                    -- de sintonizar a guardar (§4.3)
 attachment  (id, listening_id, kind ['audio'|'image'], rel_path, created_utc,
              duration_s?, sample_rate?,
              label?)                                         -- nombre visible (migración v3)
@@ -920,7 +1003,7 @@ estándar de Debian (**debhelper** + **dh-python**) dentro de un contenedor Dock
 | `debian/rules` | `dh $@ --with python3 --buildsystem=pybuild`, más un paso previo que compila los `.ts` a `.qm` con `lrelease` |
 | `debian/changelog` | **Fuente única de la versión** del `.deb` (la de `pyproject.toml` se mantiene igual) |
 | `debian/copyright` | Licencia GPL-3.0-or-later en formato DEP-5 |
-| `debian/swl-notes.install`, `debian/swl-notes.manpages` | Copian el `.desktop`, el icono y la página de manual de `data/` a sus rutas |
+| `debian/swl-notes.install`, `debian/swl-notes.manpages` | Copian el `.desktop`, el icono, la ficha AppStream y la página de manual de `data/` a sus rutas |
 | `docker/build-deb.sh` | Dentro del contenedor: copia limpia del código, `dpkg-buildpackage`, `desktop-file-validate`, `lintian --fail-on error,warning` y copia del `.deb` a `dist/` |
 
 **Dependencias de ejecución** (`Depends:` en `debian/control`):
@@ -947,7 +1030,7 @@ y las dependencias de ejecución.
 | `/usr/share/applications/swl-notes.desktop` | Entrada en el menú |
 | `/usr/share/icons/hicolor/scalable/apps/swl-notes.svg` | Icono |
 | `/usr/share/man/man1/swl-notes.1.gz` | Página de manual |
-| `/usr/share/metainfo/…metainfo.xml` | Ficha para los centros de software (fase 9, cuando haya un identificador definitivo) |
+| `/usr/share/metainfo/io.github.stdevPavelmc.swl-notes.metainfo.xml` | Ficha para los centros de software (AppStream, en inglés y español) |
 
 Las traducciones van **dentro del paquete Python** y se cargan con `importlib.resources`. Así se
 encuentran igual con la app instalada que con `make run`.
@@ -996,7 +1079,7 @@ sus tests pasando en Docker.
 | **6. Adjuntos** ✅ | Grabar, reproducir, límite de duración; imágenes por botón, arrastre y pegado; lista, apertura y eliminación | Grabaciones e imágenes asociadas a escuchas y portables con la carpeta |
 | **7. Exportación y copia** ✅ | CSV, ADIF (`.adi` / `.adx`), Human Text, portapapeles y copia `.zip` | Los exportes de una sesión de prueba coinciden con los ejemplos de §6 |
 | **8. Horarios EiBi** ✅ | Temporadas A/B, descarga en segundo plano con transición, lector y búsqueda, grupo EiBi en *Estación*, opciones en ⚙ → General | Con la B26, a 5025 kHz y a la hora correcta aparece Radio Rebelde; sin red se usa la lista guardada |
-| **9. Idiomas y acabado** | Traducción al español, aviso de reinicio, icono definitivo, README, revisión de usabilidad | `.deb` 1.0.0 instalable, en inglés y en español |
+| **9. Idiomas y acabado** ✅ | Traducción al español, aviso de reinicio, icono definitivo, README, revisión de usabilidad | `.deb` 1.0.0 instalable, en inglés y en español |
 
 - Las **fases 0 y 1** van primero porque despejan los riesgos técnicos antes de construir la interfaz.
 - Las fases 2, 4, 7 y 8 tienen mucha lógica pura y se cubren bien con tests.
@@ -1202,9 +1285,24 @@ y con eso salieron limpias 10 de 10.
 - **Estación**: grupo *EiBi B26 · 6000 kHz · 00:30z* bajo *De tu log*, abierto al entrar con clic
   o Tab. Elegir una línea pone la estación y sugiere el idioma (y el modo si EiBi lo indica).
 - **⚙ → General**: *Horarios EiBi* con *Descargar automáticamente*, estado
-  (`B26 · descargada 2026-12-05 · 8 869 entradas`, última comprobación) y *Actualizar ahora*.
+  (`B26 · descargada 2026-12-05 · 8869 entradas`, última comprobación) y *Actualizar ahora*.
 - Los tests nunca usan la red: el servidor se simula y la descarga real queda desactivada en ellos.
 - 305 tests (29 nuevos de EiBi), también en el build de Docker.
+
+**Fase 9 — resultado (2026-12-10):** versión **1.0.0**.
+- **Icono definitivo**: una página de libro de registro con el display LED verde y una antena con
+  ondas; legible hasta 16 px sobre fondo claro y oscuro. La app lo usa también como icono de ventana.
+- **README** para usuarios (funciones, instalación, carpeta de datos, atajos, compilación,
+  créditos), **página de manual** con `--data-dir`, `--version`, `SWL_NOTES_DIR`, `SWL_NOTES_LANG`
+  y `XDG_DATA_HOME`, y descripción del paquete al día. Recomienda `qt6-svg-plugins`.
+- **Acerca de** (ⓘ en la barra, F1): versión, carpeta de datos como enlace, créditos (EiBi, Hamlib)
+  y licencia.
+- **Revisión de usabilidad**: atajos de §4.13 y orden de tabulación comprobados; la geometría, el
+  divisor y el árbol ya se recordaban; el número de entradas EiBi ya no usa separador inglés.
+- **Ficha AppStream** `io.github.stdevPavelmc.swl-notes` (decisión 52), en inglés y español, con
+  enlaces a `github.com/stdevPavelmc/swl-notes`; `appstreamcli validate` la acepta (solo un aviso
+  *pedantic* por la mayúscula del identificador).
+- 306 tests, `lintian` limpio.
 
 ---
 
@@ -1263,8 +1361,17 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 47 | Coincidencia EiBi a ±1 kHz (frecuencia nominal), con la hora actual en *Nueva escucha* y la de la escucha al verla o editarla | §4.7, §5.5 |
 | 48 | La provincia del perfil va en `APP_SWLNOTES_PROVINCE` (no en `MY_STATE`, que en ADIF es un código); el CSV nombra los adjuntos por su archivo, o por su ruta dentro del `.zip` | §6.2, §6.3 |
 | 49 | La copia de seguridad usa la API de *backup* de SQLite y omite `multimedia/.pending/` | §8.1 |
-| 50 | El desplegable EiBi se abre solo con el campo vacío o automático, y no filtra por lo escrito | §4.7 |
+| 50 | El desplegable de *Estación* se abre solo con el campo vacío o automático (con opciones del log o de EiBi), sigue abierto hasta elegir, escribir o hacer clic fuera, y no filtra por lo escrito | §4.7 |
 | 51 | Estado de la descarga EiBi (`ETag`, última comprobación) en `eibi/state.json`, no en la base de datos, para que viaje con los archivos | §5.5 |
+| 52 | Identificador AppStream `io.github.stdevPavelmc.swl-notes` (esquema de GitHub); el `.desktop` conserva su nombre `swl-notes.desktop` y la ficha lo enlaza como *launchable* | §9 |
+| 53 | Emisoras hasta 50 kHz fuera de una banda de onda corta cuentan en la más cercana (9930 kHz → 31m); la migración 5 recalcula las escuchas existentes | §5.2 |
+| 54 | Lista de bandas en el recuadro de la banda (clic o Ctrl+B): radiodifusión + CB + FM y radioaficionado HF, según la región; sintoniza el borde inferior con AM / LSB / USB. CB pasa a ser una banda (migración 6) | §4.5, §5.2 |
+| 55 | Guía de la escala SINPO bajo la casilla con el cursor; Esc la cierra sin descartar la escucha | §4.6 |
+| 56 | Unir una sesión con la anterior o la siguiente si hay 1 h o menos entre ellas y comparten ubicación; la primera conserva su inicio | §5.1 |
+| 57 | En CSV, los comentarios de varias líneas se unen con `\ ` y sin líneas en blanco: una línea física por fila | §6.2 |
+| 58 | Grabaciones con nombre legible `frecuencia_estación_duración_AAAAMMDD-HHMMz_NNN.flac` (contador por estación); el resto de adjuntos mantiene `L000123_…` | §8.1 |
+| 59 | Tiempo escuchado (de sintonizar a guardar) en cada escucha; afinar dentro de la tolerancia no lo reinicia; en ADIF da `TIME_ON` y `TIME_OFF` | §4.3, §6 |
+| 60 | Dial de banda sobre el LED: registro (30 días, ±1 h) y EiBi (solo radiodifusión en onda corta); nombres abreviados, plegados o en siglas; clic para sintonizar | §4.3 |
 
 ---
 

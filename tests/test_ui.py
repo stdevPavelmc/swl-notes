@@ -405,3 +405,130 @@ def test_theme_switch(env):
         assert theme.strip_colors("new").background in window.panel.strip.styleSheet()  # refreshed live
     finally:
         theme.apply_theme(theme.THEME_SYSTEM)
+
+
+def test_about(qapp, tmp_path):
+    from swl_notes import __version__
+    from swl_notes.db import Store, open_database
+    from swl_notes.ui.main_window import MainWindow
+    from swl_notes.ui.settings.wizard import FIRST_RUN_SETTING
+
+    store = Store(open_database(tmp_path / "db.sqlite"))
+    store.set_setting(FIRST_RUN_SETTING, "1")
+    w = MainWindow(store, tmp_path, "en")
+    try:
+        text = w.about_text()
+        assert f"SWL Notes {__version__}" in text and str(tmp_path) in text and "EiBi" in text
+        assert w.about_action.shortcut().toString() == "F1"
+    finally:
+        w.shutdown()
+
+
+def test_merge_sessions_from_the_tree(qapp, tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from PySide6.QtWidgets import QMessageBox
+
+    from swl_notes.db import Store, open_database
+    from swl_notes.domain.sessions import Equipment, SessionService
+    from swl_notes.ui.main_window import MainWindow
+    from swl_notes.ui.session_tree import SESSION, NodeKey
+    from swl_notes.ui.settings.wizard import FIRST_RUN_SETTING
+
+    shown, answer = [], {"button": None}
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append(box.text()) or 0)
+    monkeypatch.setattr(QMessageBox, "clickedButton", lambda box: next(
+        (b for b in box.buttons() if b.text() == answer["button"]), None))
+    store = Store(open_database(tmp_path / "db.sqlite"))
+    store.set_setting(FIRST_RUN_SETTING, "1")
+    svc, eq = SessionService(store), Equipment(None, None, None, None)
+    a = svc.save_new_listening(9_930_000, eq, datetime(2026, 12, 9, 23, 30, tzinfo=UTC)).session_id
+    second = svc.save_new_listening(5_025_000, eq, datetime(2026, 12, 10, 0, 20, tzinfo=UTC))
+    w = MainWindow(store, tmp_path, "en", clock=lambda: datetime(2026, 12, 10, 3, 0, tzinfo=UTC))
+    try:
+        w.view_listening(second.listening_id)
+        first_acts = {act.text(): act for act in w.tree.actions_for(NodeKey(SESSION, 2026, 12, a))}
+        assert not first_acts["Merge with previous session"].isEnabled()
+        acts = {act.text(): act for act in w.tree.actions_for(NodeKey(SESSION, 2026, 12, second.session_id))}
+        merge_act = acts["Merge with previous session — 50 min apart"]
+        assert merge_act.isEnabled() and not acts["Merge with next session"].isEnabled()
+        merge_act.trigger()  # asks; cancelled
+        assert "Session d10, 00:20z (1 listening) into Session d9, 23:30z (1 listening)?" in shown[-1]
+        assert store.get_session(second.session_id) is not None
+        answer["button"] = "Merge"
+        merge_act.trigger()
+        assert store.get_session(second.session_id) is None and len(store.listenings(a)) == 2
+        assert w.panel.source.session_id == a
+        assert w.tree.current_key() == NodeKey(SESSION, 2026, 12, a)
+        assert merge_act.shortcut().toString() == "Ctrl+Shift+Up"
+        w.tree._merge_current("next")  # nothing after it: no request, no dialog
+        assert len(shown) == 2
+    finally:
+        w.panel.dirty = False
+        w.shutdown()
+
+
+def test_saving_drops_trailing_blank_lines_of_comments(qapp, tmp_path):
+    from swl_notes.db import Store, open_database
+    from swl_notes.ui.main_window import MainWindow
+    from swl_notes.ui.settings.wizard import FIRST_RUN_SETTING
+
+    store = Store(open_database(tmp_path / "db.sqlite"))
+    store.set_setting(FIRST_RUN_SETTING, "1")
+    w = MainWindow(store, tmp_path, "en")
+    try:
+        w.panel.freq.set_frequency_hz(5_025_000, user=True)
+        w.panel.comments.setPlainText("Weak.\n\nThen stronger.\n\n\n  \n")
+        assert w.save()
+        lst = store.listenings()[0]
+        assert lst.comments == "Weak.\n\nThen stronger."
+        w.edit_listening(lst.id)
+        w.panel.comments.setPlainText("Edited.\n\n")
+        assert w.save()
+        assert store.get_listening(lst.id).comments == "Edited."
+        assert w.panel.comments.toPlainText() == "Edited."  # shown as saved
+    finally:
+        w.panel.dirty = False
+        w.shutdown()
+
+
+def test_listened_time_from_tune_in_to_save(qapp, tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from swl_notes.db import Store, open_database
+    from swl_notes.ui.main_window import MainWindow
+    from swl_notes.ui.settings.wizard import FIRST_RUN_SETTING
+
+    store = Store(open_database(tmp_path / "db.sqlite"))
+    store.set_setting(FIRST_RUN_SETTING, "1")
+    now = {"t": datetime(2026, 12, 10, 21, 0, tzinfo=UTC)}
+    w = MainWindow(store, tmp_path, "en", clock=lambda: now["t"])
+
+    def later(seconds):
+        now["t"] += timedelta(seconds=seconds)
+        w._tick_clock()
+
+    try:
+        w.panel.freq.set_frequency_hz(5_025_000, user=True)  # tune in
+        later(300)
+        w.panel.freq.set_frequency_hz(5_024_800, user=True)  # fine tuning: keeps counting
+        later(150)
+        assert w.panel.listened.text() == "Listened 07:30"
+        assert w.save()
+        first = store.listenings()[0]
+        assert first.listened_s == 450
+        later(60)  # still there: the next listening counts from the last save
+        w.panel.freq.set_frequency_hz(9_930_000, user=True)  # a new station: starts again
+        later(40)
+        assert w.save()
+        assert store.listenings()[-1].listened_s == 40
+        w.view_listening(first.id)
+        assert w.panel.listened.text() == "Listened 8 min" and not w.panel.listened.isEnabled()
+        w.edit_listening(first.id)
+        later(600)
+        w.panel.comments.setPlainText("edited")
+        assert w.save()
+        assert store.get_listening(first.id).listened_s == 450  # editing keeps the stored time
+    finally:
+        w.panel.dirty = False
+        w.shutdown()

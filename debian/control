@@ -35,11 +35,15 @@ Depends:
  hunspell-en-us,
  libhamlib-utils,
  qt6-translations-l10n,
+Recommends:
+ qt6-svg-plugins,
 Description: shortwave listening (SWL) logbook
  SWL Notes is a desktop logbook for radio listeners. It records what was
  heard, when (always in UTC) and how: station, mode, language, S-meter
  level and SINPO, with comments, FLAC recordings and images.
  .
  Radios with CAT control are supported through hamlib (rigctld), so the
- frequency, mode and signal level can be read from and sent to the radio.
- The log can be exported to CSV, ADIF and a human-readable text format.
+ frequency, mode and signal level can be read from and sent to the radio
+ (receive only: no transmit command is ever sent). Broadcast schedules from
+ EiBi are offered when entering the station. The log can be exported to
+ CSV, ADIF and a human-readable text format.

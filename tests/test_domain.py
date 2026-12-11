@@ -9,7 +9,7 @@ import pytest
 from swl_notes.db import Store, open_database
 from swl_notes.db.database import SCHEMA_VERSION, migrate
 from swl_notes.domain.bands import (
-    AMATEUR, BROADCAST, EXTENDED, REGIONS, UTILITY, band_by_code, band_for, bands_for_region,
+    AMATEUR, BROADCAST, CITIZEN, EXTENDED, REGIONS, UTILITY, band_by_code, band_for, bands_for_region,
 )
 from swl_notes.domain.deletion import DeletionService
 from swl_notes.domain.formats import format_khz, from_db, hhmm_z, parse_khz, session_label_parts, to_db
@@ -55,7 +55,7 @@ EQ = Equipment(location_id=None, radio_id=None, antenna_id=1, audio_input="USB A
         (28500, "10m-ham", AMATEUR), (50_125, "6m-ham", AMATEUR), (145_500, "2m-ham", AMATEUR),
         (432_100, "70cm-ham", AMATEUR),
         (4625, "4-5MHz", UTILITY), (8992, "8-9MHz", UTILITY), (500, "0-1MHz", UTILITY),
-        (27_185, "27-28MHz", UTILITY),
+        (27_185, "CB", CITIZEN), (27_500, "27-28MHz", UTILITY),
     ],
 )
 def test_band_for(khz, code, service):
@@ -83,8 +83,8 @@ def test_band_labels_and_lookup():
     "khz, region, code",
     [
         (7250, "1", "41m"), (7250, "2", "40m-ham"), (7250, "3", "41m"), (7350, "2", "41m"),
-        (7420, "2", "7-8MHz"),
-        (3950, "1", "75m"), (3950, "2", "80m-ham"), (3920, "1", "3-4MHz"), (3920, "3", "75m"),
+        (7420, "2", "41m"), (7460, "2", "7-8MHz"),
+        (3950, "1", "75m"), (3950, "2", "80m-ham"), (3920, "1", "75m"), (3880, "1", "3-4MHz"), (3920, "3", "75m"),
         (153, "1", "LW"), (153, "2", "0-1MHz"), (153, "3", "0-1MHz"),
         (1650, "1", "1-2MHz"), (1650, "2", "MW"), (1650, "3", "1-2MHz"),
         (1805, "1", "1-2MHz"), (1805, "2", "160m-ham"),
@@ -476,3 +476,98 @@ def test_qt_trash_moves_file(tmp_path, monkeypatch):
     assert qt_move_to_trash(f)
     assert not f.exists()
     assert list((tmp_path / "xdg" / "Trash" / "files").iterdir())
+
+
+@pytest.mark.parametrize(("khz", "code"), [
+    (9930, "31m"),  # WTWW, 30 kHz above 31m
+    (9950, "31m"), (9950.001, "9-10MHz"),
+    (9350, "31m"), (9349.999, "9-10MHz"),
+    (5110, "60m"), (5111, "5-6MHz"),
+    (4700, "60m"),
+    (13560, "22m"),
+    (7180, "40m-ham"),  # inside an amateur band: that band wins over a nearby broadcast band
+    (1650, "MW"),  # MW, LW and FM keep their edges (1650 is MW in Region 2 / extended anyway)
+    (26_150, "11m"), (26_200, "26-27MHz"),
+])
+def test_out_of_band_broadcasters_go_to_the_nearest_band(khz, code):
+    assert band_for(int(round(khz * 1000))).code == code
+
+
+def test_migration_rebands_out_of_band_listenings(tmp_path):
+    import sqlite3
+
+    from swl_notes.db.database import migrate, open_database
+    from swl_notes.db.store import Store
+    from swl_notes.domain.sessions import Equipment, SessionService
+
+    path = tmp_path / "db.sqlite"
+    store = Store(open_database(path))
+    lid = SessionService(store).save_new_listening(9_930_000, Equipment(None, None, None, None),
+                                                   datetime(2026, 12, 10, 1, tzinfo=UTC), station="WTWW").listening_id
+    store.conn.execute("UPDATE listening SET band = '9-10MHz' WHERE id = ?", (lid,))
+    store.conn.execute("PRAGMA user_version = 4")
+    store.conn.commit()
+    store.conn.close()
+    conn = sqlite3.connect(path)
+    migrate(conn)
+    assert conn.execute("SELECT band FROM listening WHERE id = ?", (lid,)).fetchone()[0] == "31m"
+
+
+def test_band_columns_follow_the_region():
+    from swl_notes.domain.bands import band_columns
+
+    broadcast, amateur = band_columns("2")
+    assert [c.label for c in broadcast] == ["LW", "MW", "120m", "90m", "75m", "60m", "49m", "41m", "31m", "25m",
+                                            "22m", "19m", "16m", "15m", "13m", "11m", "CB", "FM"]
+    assert [c.label for c in amateur] == ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"]
+    by = {c.label: c for c in broadcast}
+    assert not by["LW"].available and not by["75m"].available and by["MW"].available
+    assert by["MW"].start_hz == 530_000 and by["41m"].start_hz == 7_300_000 and by["31m"].start_hz == 9_400_000
+    assert by["CB"].service == CITIZEN and by["CB"].mode == "AM" and by["FM"].mode == "FM"
+    assert by["FM"].start_hz == 88_000_000
+    ham = {c.label: c for c in amateur}
+    assert [ham[n].mode for n in ("160m", "80m", "60m", "40m", "30m", "20m", "10m")] == [
+        "LSB", "LSB", "USB", "LSB", "USB", "USB", "USB"]
+    assert ham["40m"].code == "40m-ham" and ham["40m"].high_hz == 7_300_000
+    r1 = {c.label: c for c in band_columns("1")[0]}
+    assert r1["LW"].available and r1["LW"].start_hz == 153_000 and r1["MW"].start_hz == 531_000
+    assert r1["41m"].start_hz == 7_200_000
+    assert all(c.available for col in band_columns("extended") for c in col)
+
+
+def test_merge_sessions_within_one_hour(tmp_path):
+    from swl_notes.db import Store, open_database
+    from swl_notes.domain.sessions import (
+        NEXT, NO_NEIGHBOUR, OTHER_LOCATION, PREVIOUS, TOO_FAR, Equipment, SessionService, merge_option,
+        merge_sessions,
+    )
+
+    store = Store(open_database(tmp_path / "db.sqlite"))
+    home, away = store.add_location("Home"), store.add_location("Beach")
+    svc = SessionService(store)
+    eq = Equipment(home, None, None, None)
+    utc = lambda *a: datetime(*a, tzinfo=UTC)  # noqa: E731
+    a = svc.save_new_listening(9_930_000, eq, utc(2026, 12, 9, 23, 10)).session_id
+    svc.save_new_listening(6_000_000, eq, utc(2026, 12, 9, 23, 25))
+    b = svc.save_new_listening(5_025_000, eq, utc(2026, 12, 10, 0, 20)).session_id  # 55 min later, next day
+    svc.save_new_listening(5_010_000, eq, utc(2026, 12, 10, 0, 30))
+    c = svc.save_new_listening(7_300_000, eq, utc(2026, 12, 10, 1, 45)).session_id  # 75 min after b ends
+    d = svc.save_new_listening(9_400_000, Equipment(away, None, None, None), utc(2026, 12, 10, 2, 30)).session_id
+    assert len({a, b, c, d}) == 4
+
+    assert merge_option(store, a, PREVIOUS).problem == NO_NEIGHBOUR
+    assert merge_option(store, d, NEXT).problem == NO_NEIGHBOUR
+    ab = merge_option(store, b, PREVIOUS)
+    assert ab.possible and ab.gap == timedelta(minutes=55) and (ab.earlier_id, ab.later_id) == (a, b)
+    assert merge_option(store, a, NEXT).possible
+    too_far = merge_option(store, b, NEXT)
+    assert too_far.problem == TOO_FAR and too_far.gap == timedelta(minutes=75)
+    assert merge_option(store, c, NEXT).problem == OTHER_LOCATION
+    with pytest.raises(ValueError):
+        merge_sessions(store, too_far)
+
+    assert merge_sessions(store, ab) == a
+    assert store.get_session(b) is None and store.get_session(a).started_utc == utc(2026, 12, 9, 23, 10)
+    assert [lst.freq_hz for lst in store.listenings(a)] == [9_930_000, 6_000_000, 5_025_000, 5_010_000]
+    assert store.session_span(a) == (utc(2026, 12, 9, 23, 10), utc(2026, 12, 10, 0, 30), 4)
+    assert merge_option(store, c, PREVIOUS).other.id == a  # a is now c's neighbour, still 75 min away

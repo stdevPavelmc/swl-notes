@@ -13,7 +13,8 @@ from PySide6.QtWidgets import QLineEdit, QMenu, QTreeView, QVBoxLayout, QWidget
 
 from swl_notes.db.store import Listening, Store
 from swl_notes.domain.bands import band_by_code
-from swl_notes.domain.formats import format_khz, hhmm_z, iso_minutes
+from swl_notes.domain.formats import format_khz, hhmm_z, iso_minutes, listened_text
+from swl_notes.domain.sessions import NEXT, OTHER_LOCATION, PREVIOUS, TOO_FAR, MergeOption, merge_option
 from swl_notes.cat.levels import format_s_meter
 
 KIND_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -21,6 +22,13 @@ KEY_ROLE = Qt.ItemDataRole.UserRole + 2  # NodeKey
 SEARCH_ROLE = Qt.ItemDataRole.UserRole + 3  # lower-case text the search matches (leaves only)
 
 YEAR, MONTH, SESSION, BAND, LISTENING = "year", "month", "session", "band", "listening"
+MERGE_KEYS = {PREVIOUS: "Ctrl+Shift+Up", NEXT: "Ctrl+Shift+Down"}  # on a selected session
+
+
+def gap_text(gap) -> str:
+    """``55 min`` / ``2 h 05 min``."""
+    minutes = int(gap.total_seconds() // 60)
+    return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d} min"
 
 
 @dataclass(frozen=True)
@@ -72,6 +80,7 @@ class SessionTree(QWidget):
     editRequested = Signal(int)
     deleteRequested = Signal(object)  # NodeKey
     exportRequested = Signal(object)  # NodeKey
+    mergeRequested = Signal(object)  # MergeOption
 
     def __init__(self, store: Store, language: str = "en", parent=None) -> None:
         super().__init__(parent)
@@ -104,7 +113,9 @@ class SessionTree(QWidget):
         self.view.customContextMenuRequested.connect(self._context_menu)
 
         for seq, slot in ((QKeySequence(Qt.Key.Key_F2), self._edit_current),
-                          (QKeySequence(QKeySequence.StandardKey.Delete), self._delete_current)):
+                          (QKeySequence(QKeySequence.StandardKey.Delete), self._delete_current),
+                          (QKeySequence(MERGE_KEYS[PREVIOUS]), lambda: self._merge_current(PREVIOUS)),
+                          (QKeySequence(MERGE_KEYS[NEXT]), lambda: self._merge_current(NEXT))):
             act = QAction(self.view)
             act.setShortcut(seq)
             act.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
@@ -210,6 +221,8 @@ class SessionTree(QWidget):
             tip.append(self.tr("S-meter average {level}").format(level=format_s_meter(lst.s_avg_db)))
         if lst.sinpo:
             tip.append(f"SINPO {lst.sinpo}")
+        if lst.listened_s is not None:
+            tip.append(self.tr("Listened {time}").format(time=listened_text(lst.listened_s)))
         key = NodeKey(LISTENING, session.started_utc.year, session.started_utc.month, session.id,
                       lst.band, lst.id)
         search = f"{lst.station} {format_khz(lst.freq_hz)}"
@@ -274,6 +287,14 @@ class SessionTree(QWidget):
                     return True
         return False
 
+    def select_session(self, session_id: int) -> bool:
+        self.reveal_session(session_id)
+        for item in self._iter_items():
+            key = item.data(KEY_ROLE)
+            if key.kind == SESSION and key.session_id == session_id:
+                return self.select_key(key)
+        return False
+
     def select_listening(self, listening_id: int) -> bool:
         for item in self._iter_items():
             key = item.data(KEY_ROLE)
@@ -304,6 +325,13 @@ class SessionTree(QWidget):
         if key and key.kind == LISTENING:
             self.editRequested.emit(key.listening_id)
 
+    def _merge_current(self, direction: str) -> None:
+        key = self.current_key()
+        if key and key.kind == SESSION:
+            option = merge_option(self.store, key.session_id, direction)
+            if option.possible:
+                self.mergeRequested.emit(option)
+
     def _delete_current(self) -> None:
         key = self.current_key()
         if key:
@@ -322,11 +350,29 @@ class SessionTree(QWidget):
             export = QAction(self.tr("Export…"), self)
             export.triggered.connect(lambda _=False, k=key: self.exportRequested.emit(k))
             actions.append(export)
+            if key.kind == SESSION:
+                actions += [self.merge_action(merge_option(self.store, key.session_id, d)) for d in (PREVIOUS, NEXT)]
         delete = QAction(self.tr("Delete…"), self)
         delete.setShortcut(QKeySequence(QKeySequence.StandardKey.Delete))
         delete.triggered.connect(lambda _=False, k=key: self.deleteRequested.emit(k))
         actions.append(delete)
         return actions
+
+    def merge_action(self, option: MergeOption) -> QAction:
+        """*Merge with previous/next session*: greyed, saying why, when it is not possible."""
+        text = (self.tr("Merge with previous session") if option.direction == PREVIOUS
+                else self.tr("Merge with next session"))
+        if option.gap is not None:
+            text += " — " + self.tr("{gap} apart").format(gap=gap_text(option.gap))
+        if option.problem == TOO_FAR:
+            text += " " + self.tr("(more than 1 h)")
+        elif option.problem == OTHER_LOCATION:
+            text += " " + self.tr("(another location)")
+        act = QAction(text, self)
+        act.setShortcut(QKeySequence(MERGE_KEYS[option.direction]))
+        act.setEnabled(option.possible)
+        act.triggered.connect(lambda _=False, o=option: self.mergeRequested.emit(o))
+        return act
 
     def _context_menu(self, pos) -> None:
         index = self.view.indexAt(pos)

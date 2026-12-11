@@ -1,12 +1,69 @@
 # SWL Notes
 
-Shortwave listening (SWL) logbook for Linux: log what you hear, with optional CAT control
-through hamlib, FLAC recordings, images, and exports to CSV, ADIF and plain text.
+Shortwave listening (SWL) logbook for Linux. Log what you hear, when (always UTC) and how:
+station, mode, language, S-meter and SINPO, with comments, FLAC recordings, screenshots and any
+other file. Interface in English and Spanish.
 
-> **Status:** early development (phase 0 — project skeleton). See [IDEA.md](IDEA.md) for the
-> full design (in Spanish) and the phased plan.
+## Features
 
-## Build and install (Ubuntu 26.04)
+- **Always ready to log.** The panel starts on *New listening*; a session is created when you save.
+  A short first-run wizard asks for your name, location and radio.
+- **Sessions tree** by year → month → session → band, with search by station or kHz. A session
+  split by an interruption (up to 1 h, same location) can be merged back with its neighbour.
+- **Frequency display** you can drive from the keyboard, mouse clicks or the wheel, with the band
+  shown next to it, and suggestions from your own log within ±5 kHz. Click the band (or Ctrl+B)
+  for a list of broadcast, CB, FM and HF amateur bands of your ITU region: one click tunes to the
+  start of the band in AM, LSB or USB.
+- **EiBi schedules.** The season's list (A/B) is downloaded from
+  [eibispace.de](http://www.eibispace.de/) in the background; when you enter *Station*, the
+  stations on the air at that frequency and UTC time are offered in the drop-down.
+- **CAT through hamlib** (`rigctld`): frequency, mode and live S-meter, using a `rigctld` you
+  already run or one SWL Notes starts for you (⚙ → Radios). Receive only: SWL Notes never sends
+  PTT or any transmit command.
+- **Recordings** in FLAC from any audio input (optional normalization to −1 dBFS), plus images and
+  other files by drag and drop or Ctrl+V.
+- **Export** to CSV, ADIF (`.adi`/`.adx`) and a readable text log, by year, month, session, band
+  or date range, optionally as a ZIP with the attachments.
+- **Portable data folder** and one-click backup.
+
+## Install (Ubuntu 26.04)
+
+Download `swl-notes_<version>_all.deb` from the releases, then:
+
+```bash
+sudo apt install ./swl-notes_1.0.0_all.deb
+```
+
+hamlib's `rigctld` comes with it, as a dependency.
+
+## Data
+
+Everything lives in one folder, `~/.local/share/swl-notes/` (or `$XDG_DATA_HOME/swl-notes`):
+the SQLite database (settings included), `multimedia/` with recordings, images and files, and
+`eibi/` with the downloaded schedules. Paths inside are relative, so the folder can be copied to
+another computer. Use another folder with `swl-notes --data-dir /path` or `SWL_NOTES_DIR`.
+
+Make backups with ⚙ → General → *Back up to .zip…* rather than copying the folder while the app
+is open.
+
+## Keyboard
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+Enter | Save |
+| Esc | Cancel editing / discard |
+| Ctrl+E, F2 | Edit the loaded listening |
+| Ctrl+N | Start a new session |
+| Ctrl+R | Record / stop |
+| Ctrl+P | Play / stop |
+| Ctrl+I | Add image |
+| Ctrl+B | Band list |
+| Ctrl+Shift+↑ / ↓ | Merge the selected session with the previous / next one |
+| Ctrl+F | Search the tree |
+| Ctrl+Shift+E | Export… |
+| Ctrl+, | Settings |
+
+## Build from source
 
 Requirements: `make` and Docker, with your user in the `docker` group.
 
@@ -14,8 +71,6 @@ Requirements: `make` and Docker, with your user in the `docker` group.
 make                 # builds dist/swl-notes_<version>_all.deb inside Docker (tests + lintian)
 sudo make install    # installs the .deb with apt
 ```
-
-Other targets:
 
 | Target | Description |
 |---|---|
@@ -25,9 +80,10 @@ Other targets:
 | `make uninstall` | Remove the installed package (`sudo`) |
 | `make clean` | Remove generated files |
 
-To try the Spanish interface before the settings dialog exists: `SWL_NOTES_LANG=es make run`.
+`SWL_NOTES_LANG=es make run` forces the Spanish interface whatever the setting says. The full
+design (in Spanish) is in [IDEA.md](IDEA.md).
 
-## Diagnostic tools
+### Diagnostic tools
 
 ```
 PYTHONPATH=src python3 -m swl_notes.tools.cat_probe --port 4532          # existing rigctld
@@ -36,7 +92,10 @@ PYTHONPATH=src python3 -m swl_notes.tools.audio_probe --list
 PYTHONPATH=src python3 -m swl_notes.tools.audio_probe --device "USB" --seconds 15
 ```
 
-The CAT client is receive-only: it has no PTT or other transmit commands.
+## Credits
+
+Broadcast schedules: [EiBi](http://www.eibispace.de/) by Eike Bierwirth. CAT:
+[Hamlib](https://hamlib.github.io/).
 
 ## License
 

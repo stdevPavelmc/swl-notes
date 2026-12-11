@@ -205,3 +205,21 @@ def parse(text: str, season_code: str = "") -> Schedule:
 
 def load(path: Path, season_code: str = "") -> Schedule:
     return parse(Path(path).read_bytes().decode(ENCODING), season_code)
+
+
+# -- broadcast only (the band dial, IDEA.md §4.3) ---------------------------------------------
+SHORTWAVE_KHZ = (1700.0, 30000.0)  # EiBi is shown on shortwave only, never on LW or MW
+UTILITY_LANGUAGES = {"-CW", "-EC", "-HF", "-TS", "-TY"}  # Morse, empty carrier, HFDL, time signal, RTTY…
+# EiBi has no "utility" flag (its persistence 90+ is unused), so the name tells: these hide
+# jammers, Volmet, weather fax, navies, coast guards, spy numbers, DRM ("DIGITAL") and the like.
+UTILITY_NAMES = re.compile(
+    r"jammer|firedrake|volmet|hfdl|ldoc|meteo|met\.? ?fax|\bfax\b|\bwx\b|weather|navy|naval|military|"
+    r"air ?force|\braf\b|coast ?guard|coastgd|marine|maritime|fish\.|spy|numbers|time signal|rtty|sitor|"
+    r"\bdrm\b|digital|teleswitch|rfid|buzzer|squeaky wheel|sub comms|trading|beacon|\busb\b|\bfsk\b",
+    re.IGNORECASE)
+
+
+def is_broadcast(entry: EibiEntry) -> bool:
+    """A plain shortwave broadcast (no utility, digital, military… transmissions)."""
+    return (SHORTWAVE_KHZ[0] <= entry.khz <= SHORTWAVE_KHZ[1] and entry.language not in UTILITY_LANGUAGES
+            and not UTILITY_NAMES.search(entry.station))

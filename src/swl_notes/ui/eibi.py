@@ -117,7 +117,7 @@ class EibiService(QObject):
         schedule = self.schedule(now)
         stamp = datetime.fromtimestamp(path.stat().st_mtime, UTC).strftime("%Y-%m-%d")
         text = QCoreApplication.translate("Eibi", "{season} · downloaded {date} · {n} entries").format(
-            season=season.code, date=stamp, n=QLocale().toString(len(schedule) if schedule else 0))
+            season=season.code, date=stamp, n=len(schedule) if schedule else 0)
         if season != season_for(now):
             text += " · " + QCoreApplication.translate("Eibi", "{season} not published yet").format(
                 season=season_for(now).code)

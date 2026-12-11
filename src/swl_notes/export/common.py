@@ -30,6 +30,14 @@ def one_line(text: str) -> str:
     return " / ".join(part.strip() for part in text.strip().splitlines() if part.strip())
 
 
+def csv_comment(text: str) -> str:
+    """Comments on one CSV line: each line break becomes ``\\ `` and blank lines are dropped.
+
+    ``"Weak.\\n\\nThen R. Rebelde.\\n"`` → ``Weak.\\ Then R. Rebelde.``
+    """
+    return "\\ ".join(line.strip() for line in text.splitlines() if line.strip())
+
+
 def attachment_name(att: Attachment, with_media: bool) -> str:
     """``L000001_rec1.flac``, or its path inside the export .zip (``multimedia/2026/02/01/…``)."""
     return att.rel_path if with_media else PurePosixPath(att.rel_path).name

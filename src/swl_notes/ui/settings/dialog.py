@@ -33,6 +33,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from swl_notes.domain.dial import DAYS_SETTING as DIAL_DAYS
+from swl_notes.domain.dial import DEFAULT_DAYS as DIAL_DEFAULT_DAYS
 from swl_notes.audio.recorder import plan_capture
 from swl_notes.db import Store
 from swl_notes.ui import theme
@@ -398,6 +400,11 @@ class GeneralTab(QWidget):
         self.gap.setSingleStep(5)
         self.gap.setSuffix(" min")
         self.gap.setToolTip(self.tr("A listening saved after this pause starts a new session."))
+        self.dial_days = QSpinBox()
+        self.dial_days.setRange(1, 365)
+        self.dial_days.setSuffix(self.tr(" days"))
+        self.dial_days.setToolTip(self.tr(
+            "The band dial shows the stations you logged in these last days within an hour of the current time."))
         self.languages = QPlainTextEdit()
         self.languages.setPlaceholderText(self.tr("One per line"))
         self.languages.setMaximumHeight(160)
@@ -417,6 +424,7 @@ class GeneralTab(QWidget):
         form.addRow(self.tr("Appearance"), self.theme)
         form.addRow(self.tr("Station tolerance"), self.tolerance)
         form.addRow(self.tr("Maximum pause within a session"), self.gap)
+        form.addRow(self.tr("Band dial history"), self.dial_days)
         form.addRow(self.tr("Suggested languages"), self.languages)
         form.addRow(self.tr("Data folder"), folder)
         form.addRow("", folder_note)
@@ -472,6 +480,7 @@ class GeneralTab(QWidget):
         self.theme.blockSignals(False)
         self.tolerance.setValue(store.get_int_setting("station_tolerance_khz", 5))
         self.gap.setValue(store.get_int_setting("session_gap_minutes", 30))
+        self.dial_days.setValue(store.get_int_setting(DIAL_DAYS, DIAL_DEFAULT_DAYS))
         self.languages.setPlainText("\n".join(suggested_languages(store, self.default_languages)))
 
     def save(self, store: Store) -> None:
@@ -479,6 +488,7 @@ class GeneralTab(QWidget):
         store.set_setting("theme", self.theme.currentData())
         store.set_setting("station_tolerance_khz", str(self.tolerance.value()))
         store.set_setting("session_gap_minutes", str(self.gap.value()))
+        store.set_setting(DIAL_DAYS, str(self.dial_days.value()))
         lines = [ln.strip() for ln in self.languages.toPlainText().splitlines() if ln.strip()]
         lines = list(dict.fromkeys(lines))
         if tuple(lines) == tuple(self.default_languages):

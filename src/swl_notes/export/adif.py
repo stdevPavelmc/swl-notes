@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import unicodedata
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from xml.sax.saxutils import escape
 
 from swl_notes import __version__
@@ -50,9 +50,13 @@ def _db(value: float | None) -> str:
 
 def fields_for(entry: Entry, data: ExportData, with_media: bool = False) -> list[Field]:
     lst = entry.listening
-    when = lst.created_utc
-    f = [Field("QSO_DATE", when.strftime("%Y%m%d")), Field("TIME_ON", when.strftime("%H%M%S")),
-         Field("CALL", lst.station), Field("SWL", "Y"), Field("FREQ", _mhz(lst.freq_hz))]
+    saved = lst.created_utc
+    # With a listened time, the log covers from tuning in (TIME_ON) to saving (TIME_OFF).
+    when = saved - timedelta(seconds=lst.listened_s) if lst.listened_s else saved
+    f = [Field("QSO_DATE", when.strftime("%Y%m%d")), Field("TIME_ON", when.strftime("%H%M%S"))]
+    if lst.listened_s:
+        f += [Field("QSO_DATE_OFF", saved.strftime("%Y%m%d")), Field("TIME_OFF", saved.strftime("%H%M%S"))]
+    f += [Field("CALL", lst.station), Field("SWL", "Y"), Field("FREQ", _mhz(lst.freq_hz))]
     if entry.band_service == AMATEUR:
         f.append(Field("BAND", entry.band_label))
     mode, submode = ADIF_MODES.get(lst.mode.strip().upper(), ("", ""))

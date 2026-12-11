@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+import html
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QLocale, Qt, QTimer, QUrl
@@ -17,8 +18,10 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QSizePolicy,
     QSplitter,
     QToolBar,
+    QWidget,
 )
 
 from swl_notes.cat.config import cat_config_from_row
@@ -31,9 +34,11 @@ from swl_notes.domain.attachments import AttachmentService
 from swl_notes.export.data import SESSION as EXPORT_SESSION
 from swl_notes.export.data import Scope
 from swl_notes.domain.bands import band_for
+from swl_notes.eibi.schedule import is_broadcast, on_air
 from swl_notes.domain.deletion import DeletionPlan, DeletionService
+from swl_notes.domain import dial
 from swl_notes.domain.formats import format_khz, hhmm_z, utc_now
-from swl_notes.domain.sessions import Equipment, SessionService
+from swl_notes.domain.sessions import Equipment, MergeOption, SessionService, merge_sessions
 from swl_notes.domain.suggestions import Suggestions
 from swl_notes.paths import PERSONAL_DICT_NAME
 from swl_notes.ui import theme
@@ -41,7 +46,7 @@ from swl_notes.ui.fields import default_languages
 from swl_notes.ui.settings.dialog import SettingsDialog, SettingsResult, suggested_languages
 from swl_notes.ui.settings.wizard import FirstRunWizard, needs_first_run
 from swl_notes.ui.listening_panel import EDITING, NEW, VIEWING, ListeningPanel
-from swl_notes.ui.session_tree import BAND, LISTENING, MONTH, SESSION, YEAR, NodeKey, SessionTree
+from swl_notes.ui.session_tree import BAND, LISTENING, MONTH, SESSION, YEAR, NodeKey, SessionTree, gap_text
 from swl_notes.ui.eibi import AUTO_SETTING as EIBI_AUTO
 from swl_notes.ui.eibi import EibiService, eibi_items
 from swl_notes.ui.export_dialog import ExportDialog, ExportResult, scope_for_key
@@ -105,6 +110,7 @@ class MainWindow(QMainWindow):
         self._refresh_audio_inputs()
         self._recover_pending()
         self._update_transport()
+        self.restart_listened()
         self.eibi.updated.connect(self._eibi_updated)
         self.eibi_timer = QTimer(self, singleShot=True, interval=3000,
                                  timeout=lambda: self.eibi.start_update(self.now()))
@@ -129,6 +135,13 @@ class MainWindow(QMainWindow):
         self.export_action.setToolTip(self.tr("Export the log: CSV, ADIF or Human Text (Ctrl+Shift+E)"))
         for act in (self.settings_action, self.new_session_action, self.export_action):
             bar.addAction(act)
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        bar.addWidget(spacer)
+        self.about_action = QAction(self.tr("ⓘ About"), self)
+        self.about_action.setShortcut(QKeySequence(Qt.Key.Key_F1))
+        self.about_action.setToolTip(self.tr("Version, data folder and credits (F1)"))
+        bar.addAction(self.about_action)
         self.addToolBar(bar)
 
     def _build_statusbar(self) -> None:
@@ -150,11 +163,13 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+R"), self, activated=self.record_toggle)
         QShortcut(QKeySequence("Ctrl+P"), self, activated=self.play_toggle)
         QShortcut(QKeySequence("Ctrl+I"), self, activated=self.add_images)
+        QShortcut(QKeySequence("Ctrl+B"), self, activated=self.panel.open_band_picker)
 
     def _connect(self) -> None:
         self.new_session_action.triggered.connect(self.force_new_session)
         self.settings_action.triggered.connect(self.open_settings)
         self.export_action.triggered.connect(lambda: self.open_export())
+        self.about_action.triggered.connect(self.show_about)
         self.tree.exportRequested.connect(self.open_export)
         self.panel.audioChanged.connect(self._remember_audio)
         self.panel.record_button.clicked.connect(self.record_toggle)
@@ -193,10 +208,15 @@ class MainWindow(QMainWindow):
         self.panel.autoFillDue.connect(self._auto_fill)
         self.panel.candidateAccepted.connect(self.panel.apply_candidate)
         self.panel.stationFocused.connect(self.refresh_eibi)
+        self.panel.frequencyChanged.connect(self._tuned)
+        self.panel.frequencyChanged.connect(self._dial_band_changed)
+        self.panel.dial.tuneRequested.connect(self.tune_from_dial)
+        self.panel.dial.stationChosen.connect(lambda hz, _name: self.tune_from_dial(hz))
         self.panel.equipmentChanged.connect(self._remember_equipment)
         self.tree.viewRequested.connect(self.view_listening)
         self.tree.editRequested.connect(self.edit_listening)
         self.tree.deleteRequested.connect(self.delete_node)
+        self.tree.mergeRequested.connect(self.merge_sessions)
         theme.notifier.changed.connect(self._theme_changed)
 
     # -- helpers --------------------------------------------------------------------
@@ -207,7 +227,65 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(text, STATUS_TIMEOUT_MS)
 
     def _tick_clock(self) -> None:
-        self.clock_label.setText(self.now().strftime("%H:%M:%S UTC"))
+        now = self.now()
+        self.clock_label.setText(now.strftime("%H:%M:%S UTC"))
+        if hasattr(self, "panel"):
+            self._show_listened()
+            if getattr(self, "_dial_minute", None) != now.replace(second=0, microsecond=0):
+                self.refresh_dial()  # who is on air changes with the clock
+
+    # -- band dial (IDEA.md §4.3) --------------------------------------------------------------
+    def refresh_dial(self) -> None:
+        now = self.now()
+        self._dial_minute = now.replace(second=0, microsecond=0)
+        hz = self.panel.freq.frequency_hz()
+        if hz <= 0:
+            self.panel.dial.set_stations([])
+            return
+        band = band_for(hz, self.panel.region)
+        self._dial_band = band.code
+        lo, hi = dial.dial_range(band.low_hz, band.high_hz)
+        days = self.store.get_int_setting(dial.DAYS_SETTING, dial.DEFAULT_DAYS)
+        heard = self.store.heard_between(lo, hi, now - timedelta(days=days))
+        eibi = []
+        schedule = self.eibi.schedule(now) if self.eibi is not None and band.code not in dial.NO_EIBI_BANDS else None
+        if schedule is not None:
+            eibi = [e for e in schedule.entries
+                    if lo <= e.khz * 1000 <= hi and is_broadcast(e) and on_air(e, now)]
+        self.panel.dial.set_stations(dial.dial_stations(heard, eibi, now, days))
+
+    def _dial_band_changed(self, hz: int) -> None:
+        if hz > 0 and band_for(hz, self.panel.region).code != getattr(self, "_dial_band", None):
+            self.refresh_dial()
+
+    def tune_from_dial(self, hz: int) -> None:
+        """A click on the dial: tune there (the CAT follows), as if typed."""
+        self.panel.freq.set_frequency_hz(hz, user=True)
+
+    # -- listened time (IDEA.md §4.3) ---------------------------------------------------
+    def restart_listened(self) -> None:
+        """Tuned in (a new frequency, a new or loaded listening): the count starts now."""
+        self.tuned_at = self.now()
+        self._tuned_hz = self.panel.freq.frequency_hz()
+        self._show_listened()
+
+    def listened_seconds(self) -> int:
+        tuned_at = getattr(self, "tuned_at", None)  # (the clock ticks once while the window is built)
+        return max(0, int((self.now() - tuned_at).total_seconds())) if tuned_at else 0
+
+    def _tuned(self, hz: int) -> None:
+        if self.panel.mode == EDITING:
+            return
+        tolerance = self.store.get_int_setting("station_tolerance_khz", 5) * 1000
+        if abs(hz - getattr(self, "_tuned_hz", 0)) > tolerance:  # fine tuning keeps counting
+            self.restart_listened()
+
+    def _show_listened(self) -> None:
+        panel = self.panel
+        if panel.mode == NEW:
+            panel.show_listened(self.listened_seconds(), live=True)
+        else:
+            panel.show_listened(panel.source.listened_s if panel.source else None, live=False)
 
     def _focus_search(self) -> None:
         self.tree.search.setFocus()
@@ -217,6 +295,8 @@ class MainWindow(QMainWindow):
         status = self.sessions.status(self.now())
         active_id = status.session.id if status and status.active else None
         self.tree.reload(active_id)
+        if hasattr(self, "panel"):
+            self.refresh_dial()  # a new or changed listening may belong on it
         if reveal and status:
             self.tree.reveal_session(status.session.id)
 
@@ -304,6 +384,7 @@ class MainWindow(QMainWindow):
         self._restore_equipment()
         self.panel.set_mode(NEW)
         self.panel.clear_for_new(keep_frequency)
+        self.restart_listened()
         self.panel.show_attachments(self.data_dir)
         self._update_transport()
         self._refresh_strip()
@@ -331,6 +412,7 @@ class MainWindow(QMainWindow):
         self._load_attachments(lst.id)
         self.refresh_eibi()
         self._tune_to(lst)
+        self.restart_listened()  # saving from here makes a new listening: it counts from now
         self._refresh_strip()
         self.tree.select_listening(listening_id)
         return True
@@ -349,6 +431,7 @@ class MainWindow(QMainWindow):
             self._tune_to(lst)
         self.panel.set_mode(EDITING)
         self.panel.dirty = False
+        self._show_listened()
         self._refresh_strip()
         self.panel.station.setFocus()
         return True
@@ -463,6 +546,7 @@ class MainWindow(QMainWindow):
                 khz=format_khz(freq), band=band_for(freq, self.store.itu_region).label))
             return True
 
+        values["listened_s"] = self.listened_seconds()  # new listening: from tuning in until now
         if panel.mode == VIEWING and panel.source:
             if values["comments"] and values["comments"] == panel.source.comments.rstrip():
                 if not self.ask_reuse_comment():
@@ -522,6 +606,37 @@ class MainWindow(QMainWindow):
         box.exec()
         return box.clickedButton() is delete
 
+    def merge_sessions(self, option: MergeOption) -> bool:
+        """Join an interrupted session with its neighbour (tree menu); the earlier one stays."""
+        if not option.possible:
+            return False
+        tree = self.tree
+        earlier, later = self.store.get_session(option.earlier_id), self.store.get_session(option.later_id)
+        n_earlier, n_later = self.store.session_span(earlier.id)[2], self.store.session_span(later.id)[2]
+        def count(n: int) -> str:
+            return self.tr("1 listening") if n == 1 else self.tr("{n} listenings").format(n=n)
+
+        box = QMessageBox(QMessageBox.Icon.Question, self.tr("Merge sessions"), self.tr(
+            "Merge {later} ({n_later}) into {earlier} ({n_earlier})?\n\n"
+            "They are {gap} apart. The merged session keeps the start of {earlier}; this cannot be undone."
+        ).format(earlier=tree.session_label(earlier.started_utc), later=tree.session_label(later.started_utc),
+                 n_earlier=count(n_earlier), n_later=count(n_later), gap=gap_text(option.gap)), parent=self)
+        merge = box.addButton(self.tr("Merge"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(merge)
+        box.exec()
+        if box.clickedButton() is not merge:
+            return False
+        kept = merge_sessions(self.store, option)
+        if self.panel.source and self.panel.source.session_id == option.later_id:
+            self.panel.source = self.store.get_listening(self.panel.source.id)  # now in the merged session
+        self.reload_tree()
+        self.tree.select_session(kept)
+        self._refresh_strip()
+        self.notify(self.tr("Sessions merged: {session}, {count}.").format(
+            session=tree.session_label(earlier.started_utc), count=count(n_earlier + n_later)))
+        return True
+
     def delete_node(self, key: NodeKey) -> None:
         plan = self.plan_for(key)
         if plan.empty or not self.confirm_delete(plan):
@@ -537,6 +652,23 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, self.tr("Trash"), self.tr(
                 "These files could not be moved to the trash and were left in the data folder:\n{files}"
             ).format(files="\n".join(result.not_trashed)))
+
+    # -- about ------------------------------------------------------------------------
+    def about_text(self) -> str:
+        from swl_notes import __version__
+
+        return self.tr(
+            "<h3>SWL Notes {version}</h3>"
+            "<p>Shortwave listening logbook.</p>"
+            "<p>Data folder:<br><a href=\"{url}\">{folder}</a></p>"
+            "<p>Broadcast schedules: <a href=\"http://www.eibispace.de/\">EiBi</a> by Eike Bierwirth.<br>"
+            "CAT control: <a href=\"https://hamlib.github.io/\">Hamlib</a> (receive only).</p>"
+            "<p>License: GPL-3.0-or-later.</p>"
+        ).format(version=__version__, folder=html.escape(str(self.data_dir)),
+                 url=QUrl.fromLocalFile(str(self.data_dir)).toString())
+
+    def show_about(self) -> None:
+        QMessageBox.about(self, self.tr("About SWL Notes"), self.about_text())
 
     # -- persistence ------------------------------------------------------------------
     def _restore_geometry(self) -> None:
@@ -585,6 +717,9 @@ class MainWindow(QMainWindow):
         self._update_transport()
 
     def _recover_pending(self) -> None:
+        renamed = self.attachment_service.rename_old_recordings()  # IDEA.md §8.1, once per old file
+        if renamed:
+            self.notify(self.tr("{n} recordings renamed to the new readable names.").format(n=len(renamed)))
         found = self.attachment_service.recover_pending()
         if found:
             self.panel.add_pending(found, self.data_dir)
@@ -864,6 +999,7 @@ class MainWindow(QMainWindow):
         if result.changed and result.season is not None:
             self.notify(self.tr("EiBi {season} schedule updated").format(season=result.season.code))
             self.refresh_eibi()
+            self.refresh_dial()
 
     # -- export (IDEA.md §6) ----------------------------------------------------------
     def export_scope(self, key=None) -> Scope:
@@ -1004,6 +1140,7 @@ class MainWindow(QMainWindow):
             text = (self.tr("ITU region changed · band recalculated in {n} listening") if n == 1
                     else self.tr("ITU region changed · band recalculated in {n} listenings"))
             self.notify(text.format(n=n))
+        self.refresh_dial()  # the history days or the region may have changed
         if result.language_changed:
             self.offer_restart()
 

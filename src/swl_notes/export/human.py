@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from itertools import groupby
 
 from swl_notes.cat.levels import format_s_meter, s_units
-from swl_notes.domain.formats import format_khz
+from swl_notes.domain.formats import format_khz, listened_text
 from swl_notes.export.common import one_line
 from swl_notes.export.data import Entry, ExportData
 
@@ -113,7 +113,8 @@ def listening_line(entry: Entry, tag: str, options: HumanOptions) -> str:
     lst = entry.listening
     khz = str(round(lst.freq_hz / 1000)) if options.nominal else format_khz(lst.freq_hz)
     station = lst.station + (f", {lst.language}" if lst.language.strip() else "")
-    parts = [f"{khz} - {lst.created_utc.strftime('%H%M')}z - {station}", tag, level_text(entry),
+    listened = f" ({listened_text(lst.listened_s)})" if lst.listened_s is not None else ""
+    parts = [f"{khz} - {lst.created_utc.strftime('%H%M')}z{listened} - {station}", tag, level_text(entry),
              f"SINPO: {lst.sinpo}" if lst.sinpo else "", one_line(lst.comments)]
     if options.attachments:
         parts.append(_attachments_text(entry))

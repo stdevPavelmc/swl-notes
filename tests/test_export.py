@@ -37,7 +37,8 @@ def log(tmp_path):
     s1 = store.create_session(t(1, "2102"), home, ft, wire)
     add = store.add_listening
     add(s1, t(1, "2113"), 5_010_000, station="WRMI Legends", language="English", mode="AM", radio_id=ft,
-        antenna_id=wire, s_avg_db=10, s_min_db=6, s_peak_db=14, s_now_db=9, sinpo="44344", comments="Wavescan program")
+        antenna_id=wire, s_avg_db=10, s_min_db=6, s_peak_db=14, s_now_db=9, sinpo="44344", comments="Wavescan program",
+        listened_s=720)
     rebelde = add(s1, t(1, "2118"), 5_024_800, station="Radio Rebelde", language="Español", mode="AM", radio_id=pl,
                   antenna_id=tele, s_avg_db=-6, s_min_db=-12, s_peak_db=0, sinpo="34344",
                   comments="Noticiero\nQSB lento")
@@ -84,7 +85,7 @@ def test_human_text_matches_the_specification(log):
         "\n"
         "60m\n"
         "===\n"
-        "5010 - 2113z - WRMI Legends, English [RA/AA] S9+10dB SINPO: 44344 Wavescan program\n"
+        "5010 - 2113z (12 min) - WRMI Legends, English [RA/AA] S9+10dB SINPO: 44344 Wavescan program\n"
         "5024.8 - 2118z - Radio Rebelde, Español [RB/AB] S7-9 SINPO: 34344 Noticiero / QSB lento\n"
         "5025 - 2121z - UNID [RA/AA] S3 sounds like arabic speech\n"
         "\n"
@@ -122,11 +123,12 @@ def test_csv(log):
     assert tuple(rows[0]) == COLUMNS
     rebelde = dict(zip(COLUMNS, rows[2]))
     assert rebelde == {
-        "date_utc": "2026-02-01", "time_utc": "21:18", "freq_khz": "5024.8", "band": "60m", "mode": "AM",
+        "date_utc": "2026-02-01", "time_utc": "21:18", "listened_min": "", "freq_khz": "5024.8", "band": "60m", "mode": "AM",
         "station": "Radio Rebelde", "language": "Español", "sinpo": "34344", "s_avg": "S8", "s_now": "",
         "s_min": "S7", "s_peak": "S9", "location": "Casa", "grid": "FL11", "radio": "TECSUN PL-880",
-        "antenna": "Telescópica integrada", "session": "d1 21:02z", "comments": "Noticiero\nQSB lento",
+        "antenna": "Telescópica integrada", "session": "d1 21:02z", "comments": "Noticiero\\ QSB lento",
         "attachments": "L000002_rec1.flac;L000002_img1.png"}
+    assert len(text.splitlines()) == len(rows)  # one physical line per row, whatever the comments
     semi = to_csv(collect(store, Scope()), CsvOptions(delimiter=";", bom=True, s_as_db=True))
     assert semi.startswith("﻿date_utc;time_utc;")
     assert ";-6;;-12;0;" in semi
@@ -321,3 +323,29 @@ def test_main_window_export_scope_and_backup(dialog_env, monkeypatch):
         assert store.get_setting("backup_dir") == str(target.parent)
     finally:
         w.shutdown()
+
+
+@pytest.mark.parametrize(("comments", "expected"), [
+    ("Wavescan program", "Wavescan program"),
+    ("Noticiero\nQSB lento", "Noticiero\\ QSB lento"),
+    ("Weak.\n\nThen R. Rebelde overtook.\n\n\n", "Weak.\\ Then R. Rebelde overtook."),
+    ("  first  \r\n   \r\nsecond\n", "first\\ second"),
+    ("", ""),
+])
+def test_csv_comment_on_one_line(comments, expected):
+    from swl_notes.export.common import csv_comment
+
+    assert csv_comment(comments) == expected
+
+
+def test_listened_time_in_exports(log):
+    store, _, _ = log
+    data = collect(store, Scope())
+    rows = list(csv.reader(io.StringIO(to_csv(data))))
+    wrmi = dict(zip(COLUMNS, next(r for r in rows if "WRMI Legends" in r)))
+    assert wrmi["listened_min"] == "12.0" and wrmi["time_utc"] == "21:13"
+    adi = to_adi(data, datetime(2026, 12, 10, 15, 0, tzinfo=UTC))
+    record = adi[adi.index("WRMI") - 200: adi.index("WRMI")]
+    assert "<TIME_ON:6>210100" in record and "<TIME_OFF:6>211300" in record and "<QSO_DATE_OFF:8>20260201" in record
+    rebelde = adi[adi.index("Radio Rebelde") - 200: adi.index("Radio Rebelde")]
+    assert "<TIME_ON:6>211800" in rebelde and "TIME_OFF" not in rebelde  # logged before listened time existed

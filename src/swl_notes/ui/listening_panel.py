@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 from pathlib import Path
 
 from swl_notes.db.store import Attachment, Listening, StationCandidate
-from swl_notes.domain.bands import band_for
+from swl_notes.domain.bands import BandChoice, band_columns, band_for
 from swl_notes.ui import theme
 from swl_notes.ui.fields import (
     AutoFillTimer,
@@ -34,6 +34,8 @@ from swl_notes.domain.attachments import PendingFile
 from swl_notes.domain.smeter import Levels, suggested_sinpo_s
 from swl_notes.ui.spell import SpellChecker, SpellTextEdit
 from swl_notes.ui.widgets.frequency_display import FrequencyDisplay
+from swl_notes.ui.widgets.band_dial import BandDial
+from swl_notes.ui.widgets.band_picker import BandPicker
 from swl_notes.ui.widgets.attachments import AttachmentEntry, AttachmentsArea, TransportButton, has_attachable
 from swl_notes.ui.widgets.smeter import SMeter
 
@@ -76,6 +78,25 @@ class ModeStrip(QFrame):
         self.info.setText(info)
         self.dirty.setVisible(dirty)
         self.edit_button.setEnabled(mode == VIEWING)
+
+
+class BandBox(QLabel):
+    """The band badge of the display: any click (left or right) opens the band list."""
+
+    clicked = Signal()
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+        self.setToolTip(self.tr("Bands: click to choose one (Ctrl+B)"))
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton):
+            self.clicked.emit()
+            event.accept()
+        else:
+            super().mousePressEvent(event)
 
 
 class EquipmentCombo(QComboBox):
@@ -154,7 +175,9 @@ class ListeningPanel(QWidget):
 
         # LED display with band and mode on its right, S-meter below.
         self.freq = FrequencyDisplay()
-        self.band_label = QLabel()
+        self.band_label = BandBox()
+        self.band_label.clicked.connect(self.open_band_picker)
+        self.band_picker: BandPicker | None = None
         self.mode_badge = QLabel()
         led_panel = QFrame()
         led_panel.setObjectName("ledPanel")
@@ -183,6 +206,8 @@ class ListeningPanel(QWidget):
         display_row.addWidget(self.record_button)
         display_row.addWidget(self.play_button)
         freq_row = QVBoxLayout()
+        self.dial = BandDial()  # IDEA.md §4.3: above the LED display
+        freq_row.addWidget(self.dial)
         freq_row.addLayout(display_row)
         self.smeter = SMeter()
         freq_row.addWidget(self.smeter)
@@ -208,6 +233,10 @@ class ListeningPanel(QWidget):
         details.addWidget(sinpo_label)
         details.addWidget(self.sinpo)
         details.addStretch(1)
+        # Listened time (IDEA.md §4.3): live since tuning in; the stored one when a listening is loaded.
+        self.listened = QLabel()
+        self.listened.setAccessibleName(self.tr("Listened time"))
+        details.addWidget(self.listened)
         self.comments = SpellTextEdit(checker)
         self.comments.setPlaceholderText(self.tr("Comments… (Enter = new line, Ctrl+Enter = save)"))
         self.comments.submitted.connect(self.saveRequested)
@@ -241,8 +270,8 @@ class ListeningPanel(QWidget):
         layout.addWidget(self.strip)
         layout.addLayout(equipment)
         layout.addLayout(freq_row)
-        layout.addLayout(form, 1)
-        layout.addWidget(attachments)
+        layout.addLayout(form)
+        layout.addWidget(attachments, 1)  # the comments keep half their old height; the rest goes here
         layout.addLayout(actions)
         self.comments.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
@@ -278,10 +307,46 @@ class ListeningPanel(QWidget):
 
     def _on_frequency(self, hz: int) -> None:
         self.band_label.setText(band_for(hz, self.region).label if hz > 0 else "—")
+        if hz > 0:
+            band = band_for(hz, self.region)
+            self.dial.set_band(band.low_hz, band.high_hz)
+        self.dial.set_tuned(hz)
         self.smeter.reset()  # the 60 s average restarts on every frequency change
         self.frequencyChanged.emit(hz)
         if not self._loading:
             self.auto_timer.start()
+
+    # -- band list (IDEA.md §4.4) -----------------------------------------------------
+    def open_band_picker(self) -> BandPicker:
+        hz = self.freq.frequency_hz()
+        current = band_for(hz, self.region).code if hz > 0 else ""
+        self.band_picker = BandPicker(band_columns(self.region), current, self.region, self)
+        self.band_picker.chosen.connect(self.apply_band)
+        self.band_picker.popup_under(self.band_label)
+        return self.band_picker
+
+    def apply_band(self, choice: BandChoice) -> None:
+        """Tune to the start of the band with its usual mode, as if the user had typed them."""
+        self.freq.set_frequency_hz(choice.start_hz, user=True)
+        self.modulation.set_value(choice.mode)
+        self.modulation.touched = True
+        self._mark_dirty()
+        self.modeChosen.emit(choice.mode)
+
+    def show_listened(self, seconds: int | None, live: bool) -> None:
+        from swl_notes.domain.formats import clock_text, listened_text
+
+        if live:
+            self.listened.setText(self.tr("Listened {time}").format(time=clock_text(seconds or 0)))
+            self.listened.setToolTip(self.tr(
+                "Time since you tuned in to this frequency; it is saved with the listening.\n"
+                "Tuning more than the station tolerance away starts it again."))
+            self.listened.setEnabled(True)
+        else:
+            text = listened_text(seconds) if seconds is not None else "—"
+            self.listened.setText(self.tr("Listened {time}").format(time=text))
+            self.listened.setToolTip(self.tr("Time from tuning in to saving this listening."))
+            self.listened.setEnabled(False)
 
     def _mode_typed(self) -> None:
         if self.modulation.touched and not self._loading:

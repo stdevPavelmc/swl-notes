@@ -15,6 +15,9 @@ from swl_notes.db.store import Session, Store
 from swl_notes.domain.formats import utc_now
 
 DEFAULT_GAP = timedelta(minutes=30)
+MERGE_GAP = timedelta(hours=1)  # an interrupted session can be joined back up to 1 h later
+PREVIOUS, NEXT = "previous", "next"
+NO_NEIGHBOUR, TOO_FAR, OTHER_LOCATION = "none", "gap", "location"
 WARNING_BEFORE_CLOSE = timedelta(minutes=5)
 
 
@@ -105,3 +108,53 @@ class SessionService:
     def cleanup_on_exit(self) -> int:
         """Forced sessions left without listenings are removed when the app closes."""
         return self.store.delete_empty_forced_sessions()
+
+
+@dataclass(frozen=True)
+class MergeOption:
+    """Whether a session can be merged with its previous or next session, and why not."""
+
+    session_id: int
+    direction: str  # PREVIOUS / NEXT
+    other: Session | None
+    gap: timedelta | None  # from the end (last listening) of the earlier to the start of the later
+    problem: str | None  # None = possible; NO_NEIGHBOUR, TOO_FAR or OTHER_LOCATION
+
+    @property
+    def possible(self) -> bool:
+        return self.problem is None
+
+    @property
+    def earlier_id(self) -> int:
+        return self.other.id if self.direction == PREVIOUS else self.session_id
+
+    @property
+    def later_id(self) -> int:
+        return self.session_id if self.direction == PREVIOUS else self.other.id
+
+
+def merge_option(store: Store, session_id: int, direction: str) -> MergeOption:
+    sessions = store.sessions()  # by start time
+    index = next(i for i, s in enumerate(sessions) if s.id == session_id)
+    other_index = index - 1 if direction == PREVIOUS else index + 1
+    if not 0 <= other_index < len(sessions):
+        return MergeOption(session_id, direction, None, None, NO_NEIGHBOUR)
+    me, other = sessions[index], sessions[other_index]
+    earlier, later = (other, me) if direction == PREVIOUS else (me, other)
+    _, end, _ = store.session_span(earlier.id)
+    gap = max(later.started_utc - end, timedelta(0))
+    if gap > MERGE_GAP:
+        problem = TOO_FAR
+    elif earlier.location_id != later.location_id:
+        problem = OTHER_LOCATION
+    else:
+        problem = None
+    return MergeOption(session_id, direction, other, gap, problem)
+
+
+def merge_sessions(store: Store, option: MergeOption) -> int:
+    """The later session's listenings go to the earlier one, which keeps its start; returns the kept id."""
+    if not option.possible:
+        raise ValueError(f"these sessions cannot be merged: {option.problem}")
+    store.merge_sessions(option.earlier_id, option.later_id)
+    return option.earlier_id

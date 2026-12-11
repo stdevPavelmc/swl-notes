@@ -12,7 +12,7 @@ import locale
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QRegularExpression, Qt, Signal
+from PySide6.QtCore import QRegularExpression, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QSyntaxHighlighter, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QMenu, QPlainTextEdit
 
@@ -112,6 +112,10 @@ class SpellTextEdit(QPlainTextEdit):
         self.checker = checker
         self.highlighter = SpellHighlighter(self.document(), checker)
         self.setTabChangesFocus(True)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        hint = super().sizeHint()  # half of Qt's default height: room for the band dial (IDEA.md §4.3)
+        return QSize(hint.width(), max(hint.height() // 2, self.fontMetrics().lineSpacing() * 3 + 12))
 
     def _is_submit(self, event) -> bool:
         return event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and bool(

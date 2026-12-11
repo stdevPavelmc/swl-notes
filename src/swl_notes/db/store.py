@@ -48,6 +48,7 @@ class Listening:
     sinpo: str | None
     comments: str
     copied_from_id: int | None
+    listened_s: int | None = None  # from tuning in to saving (None: logged before this existed)
 
 
 @dataclass
@@ -74,7 +75,7 @@ class StationCandidate:
 # Listening columns the caller may set (everything except id, session, times and band).
 LISTENING_FIELDS = (
     "freq_hz", "mode", "station", "language", "radio_id", "antenna_id",
-    "s_avg_db", "s_now_db", "s_min_db", "s_peak_db", "sinpo", "comments", "copied_from_id",
+    "s_avg_db", "s_now_db", "s_min_db", "s_peak_db", "sinpo", "comments", "copied_from_id", "listened_s",
 )
 
 
@@ -251,6 +252,25 @@ class Store:
         ).fetchone()
         return (_session(row), from_db(row["activity"])) if row else None
 
+    def session_span(self, session_id: int) -> tuple[datetime, datetime, int]:
+        """(start, last activity, listenings) of a session; activity is the start when it is empty."""
+        row = self.conn.execute(
+            """SELECT s.started_utc, COALESCE(MAX(l.created_utc), s.started_utc) AS activity, COUNT(l.id) AS n
+               FROM session s LEFT JOIN listening l ON l.session_id = s.id WHERE s.id = ? GROUP BY s.id""",
+            (session_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(session_id)
+        return from_db(row["started_utc"]), from_db(row["activity"]), row["n"]
+
+    def merge_sessions(self, keep_id: int, remove_id: int) -> int:
+        """Move every listening of ``remove_id`` into ``keep_id`` and delete ``remove_id``."""
+        with self.transaction():
+            moved = self.conn.execute("UPDATE listening SET session_id = ? WHERE session_id = ?",
+                                      (keep_id, remove_id)).rowcount
+            self.conn.execute("DELETE FROM session WHERE id = ?", (remove_id,))
+        return moved
+
     def delete_empty_forced_sessions(self) -> int:
         cur = self.conn.execute(
             "DELETE FROM session WHERE forced = 1 AND NOT EXISTS (SELECT 1 FROM listening l WHERE l.session_id = session.id)"
@@ -379,6 +399,31 @@ class Store:
     def names(self, table: str) -> dict[int, str]:
         """id -> name for location, radio or antenna, archived included (for labels and tooltips)."""
         return {r["id"]: r["name"] for r in self.list_items(table, include_archived=True)}
+
+    def set_attachment_path(self, attachment_id: int, rel_path: str) -> None:
+        self.conn.execute("UPDATE attachment SET rel_path = ? WHERE id = ?", (rel_path, attachment_id))
+        self.conn.commit()
+
+    def heard_between(self, low_hz: int, high_hz: int, since: datetime) -> list[tuple[int, str, datetime]]:
+        """(freq_hz, station, created_utc) of listenings in a frequency range since a moment."""
+        rows = self.conn.execute(
+            "SELECT freq_hz, station, created_utc FROM listening WHERE freq_hz BETWEEN ? AND ? AND created_utc >= ?",
+            (low_hz, high_hz, to_db(since)),
+        ).fetchall()
+        return [(r[0], r[1], from_db(r[2])) for r in rows]
+
+    def old_recordings(self) -> list[Attachment]:
+        """Audio attachments still named the old way (``…/L000123_rec1.flac``), oldest first."""
+        rows = self.conn.execute(
+            """SELECT * FROM attachment WHERE kind = 'audio'
+               AND rel_path GLOB '*/L[0-9][0-9][0-9][0-9][0-9][0-9]_rec[0-9]*.flac'
+               ORDER BY created_utc, id"""
+        ).fetchall()
+        return [_attachment(r) for r in rows]
+
+    def recording_paths(self) -> list[str]:
+        """Relative paths of every audio attachment (to number recordings per station)."""
+        return [r["rel_path"] for r in self.conn.execute("SELECT rel_path FROM attachment WHERE kind = 'audio'")]
 
     def next_attachment_index(self, listening_id: int, kind: str) -> int:
         """1 + the highest index used so far (``_rec3`` -> 4), so deleted numbers are never reused."""

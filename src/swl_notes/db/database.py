@@ -178,8 +178,38 @@ def _migrate_v4(conn: sqlite3.Connection, language: str) -> None:
     conn.execute("CREATE INDEX attachment_listening ON attachment(listening_id)")
 
 
+def _reband(conn: sqlite3.Connection) -> None:
+    """Recompute the band of every listening with the listener's region (the band plan changed)."""
+    from swl_notes.domain.bands import DEFAULT_REGION, band_for
+
+    row = conn.execute("SELECT itu_region FROM operator WHERE id = 1").fetchone()
+    region = row[0] if row and row[0] else DEFAULT_REGION
+    for lid, freq_hz, band in conn.execute("SELECT id, freq_hz, band FROM listening").fetchall():
+        new = band_for(freq_hz, region).code
+        if new != band:
+            conn.execute("UPDATE listening SET band = ? WHERE id = ?", (new, lid))
+
+
+def _migrate_v5(conn: sqlite3.Connection, language: str) -> None:
+    # Up to 50 kHz outside a shortwave broadcast band now counts as that band (9930 kHz → 31m).
+    _reband(conn)
+
+
+def _migrate_v6(conn: sqlite3.Connection, language: str) -> None:
+    # The citizens band (CB, 26965–27405 kHz) is a band of its own instead of "26-27MHz".
+    _reband(conn)
+
+
+def _migrate_v7(conn: sqlite3.Connection, language: str) -> None:
+    # Listened time: seconds from tuning in to the station until the listening was saved.
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(listening)")}
+    if "listened_s" not in columns:
+        conn.execute("ALTER TABLE listening ADD COLUMN listened_s INTEGER")
+
+
 MIGRATIONS: list[Callable[[sqlite3.Connection, str], None]] = [_migrate_v1, _migrate_v2, _migrate_v3,
-                                                               _migrate_v4]
+                                                               _migrate_v4, _migrate_v5, _migrate_v6,
+                                                               _migrate_v7]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

@@ -114,8 +114,7 @@ class AttachmentsList(QListWidget):
         self.setIconSize(self.ICON)
         self.setGridSize(QSize(250, 54))  # wide enough for "Recording #12" and "0:42 · 21:41z · FLAC"
         self.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-        self.setMinimumHeight(64)
-        self.setMaximumHeight(120)
+        self.setMinimumHeight(64)  # grows with the window: the space the shorter comments left
         self.setAcceptDrops(True)
         self.setDragDropMode(QListWidget.DragDropMode.DropOnly)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -248,7 +247,7 @@ class AttachmentsArea(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(header)
-        layout.addLayout(body)
+        layout.addLayout(body, 1)
         self.set_entries([])
 
     def set_entries(self, entries: list[AttachmentEntry]) -> None:

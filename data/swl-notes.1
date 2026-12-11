@@ -1,15 +1,30 @@
 .\" SPDX-License-Identifier: GPL-3.0-or-later
-.TH SWL-NOTES 1 "December 2026" "swl-notes 0.1.0" "User Commands"
+.TH SWL-NOTES 1 "December 2026" "swl-notes 1.0.0" "User Commands"
 .SH NAME
 swl-notes \- shortwave listening (SWL) logbook
 .SH SYNOPSIS
 .B swl-notes
+.RB [ \-\-data\-dir
+.IR folder ]
+.RB [ \-\-version ]
 .SH DESCRIPTION
 .B SWL Notes
 is a desktop logbook for radio listeners. It records what was heard, when
 (always in UTC) and how: station, mode, language, S-meter level and SINPO,
 with comments, FLAC recordings and images. Radios with CAT control are
-supported through hamlib (rigctld).
+supported through hamlib (rigctld), receive only: no PTT or transmit command
+is ever sent. The broadcast schedules of EiBi are downloaded in the background
+and offered when the station is entered. Listenings can be exported to CSV,
+ADIF and plain text.
+.SH OPTIONS
+.TP
+.BI \-\-data\-dir " folder"
+Use
+.I folder
+as the data folder instead of the default.
+.TP
+.B \-\-version
+Print the version and exit.
 .SH FILES
 .TP
 .I ~/.local/share/swl-notes/
@@ -18,9 +33,17 @@ Portable data folder: the SQLite database and the
 folder with recordings and images. Copying this folder preserves the whole log.
 .SH ENVIRONMENT
 .TP
+.B SWL_NOTES_DIR
+Data folder, when
+.B \-\-data\-dir
+is not given.
+.TP
 .B SWL_NOTES_LANG
 Interface language code (for example
-.BR es ).
-Temporary: it will be replaced by the setting in the configuration dialog.
+.BR es ),
+overriding the language chosen in the settings.
+.TP
+.B XDG_DATA_HOME
+Parent of the default data folder.
 .SH LICENSE
 GPL-3.0-or-later.

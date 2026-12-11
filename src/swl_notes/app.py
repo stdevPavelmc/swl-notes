@@ -7,6 +7,7 @@ import argparse
 import os
 import sys
 from importlib import resources
+from pathlib import Path
 
 from PySide6.QtCore import QLibraryInfo, QLocale, QTimer, QTranslator
 from PySide6.QtWidgets import QApplication
@@ -84,7 +85,16 @@ def create_application(argv: list[str]) -> QApplication:
     app.setApplicationVersion(__version__)
     app.setDesktopFileName(APP_ID)
     app.setStyle("Fusion")
+    app.setWindowIcon(app_icon())
     return app
+
+
+def app_icon():
+    """The installed theme icon; from a source checkout, ``data/swl-notes.svg``."""
+    from PySide6.QtGui import QIcon
+
+    source = Path(__file__).resolve().parents[2] / "data" / "swl-notes.svg"
+    return QIcon.fromTheme(APP_ID, QIcon(str(source)) if source.is_file() else QIcon())
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

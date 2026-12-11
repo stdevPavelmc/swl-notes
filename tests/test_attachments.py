@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 6: attachments service (pending files, commit, discard, rename, delete, recovery)."""
 
+import re
 from datetime import UTC, datetime
 
 import numpy as np
@@ -60,8 +61,8 @@ def test_commit_moves_files_to_their_place(env):
     ids = service.commit(lid, [rec, img])
     atts = store.attachments(lid)
     assert [a.id for a in atts] == ids
-    assert [a.rel_path for a in atts] == ["multimedia/2026/02/01/L000001_rec1.flac",
-                                          "multimedia/2026/02/01/L000001_img1.png"]
+    rec_name = "multimedia/2026/02/01/5024.8_Radio-Rebelde_02s_20260201-2141z_001.flac"
+    assert [a.rel_path for a in atts] == [rec_name, "multimedia/2026/02/01/L000001_img1.png"]
     assert atts[0].duration_s == 1.5 and atts[0].sample_rate == 24000 and atts[1].label == "waterfall.png"
     assert all(service.absolute(a).exists() for a in atts)
     assert not rec_path.exists() and list((root / PENDING_DIR).iterdir()) == []
@@ -69,11 +70,11 @@ def test_commit_moves_files_to_their_place(env):
     service.trash = lambda path: False
     service.deleter.trash = service.trash
     service.delete(service.plan_delete(ids[0]))
-    assert (root / "multimedia/2026/02/01/L000001_rec1.flac").exists()
+    assert (root / rec_name).exists()
     rec2 = service.new_recording_path()
     flac(rec2)
     service.commit(lid, [service.recording_done(rec2, 1.5, 24000)])
-    assert store.attachments(lid)[-1].rel_path.endswith("L000001_rec2.flac")
+    assert store.attachments(lid)[-1].rel_path.endswith("_20260201-2141z_002.flac")
 
 
 def test_failed_commit_puts_files_back(env, monkeypatch):
@@ -212,7 +213,7 @@ def test_recording_finished_becomes_pending_and_play_target(window_env):
     window.panel.freq.set_frequency_hz(9_650_000, user=True)
     assert window.save()
     (att,) = store.attachments(store.listenings()[0].id)
-    assert att.kind == "audio" and att.duration_s == 3.0 and att.rel_path.endswith("_rec1.flac")
+    assert att.kind == "audio" and att.duration_s == 3.0 and re.search(r"/9650_UNID_03s_\d{8}-\d{4}z_001\.flac$", att.rel_path) is not None
 
 
 def test_recording_without_device_is_reported(window_env, monkeypatch):
@@ -479,3 +480,61 @@ def test_record_and_play_right_click_lists_recordings(window_env, monkeypatch):
     window.panel.play_button.menuRequested.connect(shown.append)
     window.panel.play_button.button.customContextMenuRequested.emit(QPoint(3, 3))  # right click
     assert len(shown) == 1 and isinstance(shown[0], QPoint)
+
+
+
+def test_recording_names(env):
+    from swl_notes.domain.attachments import duration_tag, recording_name, station_slug
+
+    assert recording_name(1_180_000, "Radio Martí", 125, datetime(2026, 12, 10, 1, 13, 40, tzinfo=UTC), 1) == (
+        "1180_Radio-Martí_02m_20261210-0113z_001.flac")
+    assert station_slug('  R. Rebelde / CMBC: "La Habana"? ') == "R.-Rebelde-CMBC-La-Habana"
+    assert station_slug("WTWW Lebanon, TN") == "WTWW-Lebanon-TN" and station_slug("A; B") == "A-B"
+    assert station_slug("Radio_Habana  Cuba") == "Radio-Habana-Cuba" and station_slug(" / ") == "UNID"
+    assert [duration_tag(s) for s in (0, 44.4, 59.6, 89, 91, 600)] == ["00s", "44s", "01m", "01m", "02m", "10m"]
+
+    service, store, lid, root, _ = env  # Radio Rebelde, 5024.8 kHz, 2026-02-01 21:41
+    names = []
+    for seconds in (65, 130):
+        path = service.new_recording_path()
+        flac(path)
+        service.commit(lid, [service.recording_done(path, seconds, 24000)])
+        names.append(store.attachments(lid)[-1].rel_path.rsplit("/", 1)[1])
+    assert names[0].startswith("5024.8_Radio-Rebelde_01m_2026020") and names[0].endswith("z_001.flac")
+    assert names[1].startswith("5024.8_Radio-Rebelde_02m_") and names[1].endswith("z_002.flac")
+    other = store.add_listening(store.get_listening(lid).session_id, datetime(2026, 2, 1, 21, 50, tzinfo=UTC),
+                                6_000_000, station="Radio Habana Cuba")
+    path = service.new_recording_path()
+    flac(path)
+    service.commit(other, [service.recording_done(path, 30, 24000)])
+    assert store.attachments(other)[0].rel_path.endswith("_001.flac")  # counted per station
+    flac(root / "my capture.flac")
+    dropped = service.add_file(root / "my capture.flac")  # brought from the PC: keeps L-numbering
+    service.commit(other, [dropped])
+    assert store.attachments(other)[-1].rel_path.endswith("L000002_rec1.flac")
+
+
+def test_old_recordings_get_the_new_names(env):
+    service, store, lid, root, _ = env  # Radio Rebelde, 5024.8 kHz, 2026-02-01 21:41
+    folder = root / "multimedia/2026/02/01"
+    folder.mkdir(parents=True)
+    old = []
+    for n, (end, secs) in enumerate(((datetime(2026, 2, 1, 21, 45, 30, tzinfo=UTC), 90.0),
+                                     (datetime(2026, 2, 1, 21, 43, 0, tzinfo=UTC), 30.0)), start=1):
+        rel = f"multimedia/2026/02/01/L000001_rec{n}.flac"
+        flac(root / rel)
+        old.append(store.add_attachment(lid, "audio", rel, end, secs, 24000))
+    flac(folder / "L000001_rec3.flac")
+    dropped = store.add_attachment(lid, "audio", "multimedia/2026/02/01/L000001_rec3.flac",
+                                   datetime(2026, 2, 1, 21, 50, tzinfo=UTC), 10.0, 24000)
+    store.set_attachment_label(dropped, "from the pc.flac")  # brought from the PC: stays
+    gone = store.add_attachment(lid, "audio", "multimedia/2026/02/01/L000001_rec4.flac",
+                                datetime(2026, 2, 1, 21, 55, tzinfo=UTC), 10.0, 24000)  # file missing
+
+    renamed = service.rename_old_recordings()
+    by_id = {a.id: a.rel_path for a in store.attachments(lid)}
+    assert by_id[old[1]] == "multimedia/2026/02/01/5024.8_Radio-Rebelde_30s_20260201-2142z_001.flac"  # oldest
+    assert by_id[old[0]] == "multimedia/2026/02/01/5024.8_Radio-Rebelde_02m_20260201-2144z_002.flac"
+    assert by_id[dropped].endswith("L000001_rec3.flac") and by_id[gone].endswith("L000001_rec4.flac")
+    assert len(renamed) == 2 and all((root / new).is_file() and not (root / old_).exists() for old_, new in renamed)
+    assert service.rename_old_recordings() == []  # nothing left to do on the next start

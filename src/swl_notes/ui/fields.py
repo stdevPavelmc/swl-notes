@@ -3,10 +3,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QCoreApplication, QRegularExpression, Qt, QTimer, Signal
-from PySide6.QtGui import QRegularExpressionValidator
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QRegularExpression, Qt, QTimer, Signal
+from PySide6.QtGui import QKeyEvent, QPalette, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -66,6 +67,9 @@ class StationField(QComboBox):
         self._filling = False
         self.lineEdit().textEdited.connect(self._user_edited)
         self.activated.connect(self._on_activated)
+        self._edit, self._list = self.lineEdit(), self.view()
+        self._edit.installEventFilter(self)  # a click on the empty field opens the list
+        self._list.installEventFilter(self)  # typing while the list is open goes to the field
 
     # -- automatic value ------------------------------------------------------
     @property
@@ -131,7 +135,18 @@ class StationField(QComboBox):
         item.setFont(font)
         self._rows.append(("head", None))
 
+    @property
+    def has_options(self) -> bool:
+        return any(kind != "head" for kind, _ in self._rows)
+
+    def _rows_wanted(self) -> list[tuple[str, object]]:
+        rows: list[tuple[str, object]] = [("log", c) for c in self._candidates]
+        return rows + [("eibi", e) for e in self._eibi]
+
     def _rebuild(self) -> None:
+        if self._rows_wanted() == [r for r in self._rows if r[0] != "head"] and self._header_ok():
+            return  # nothing changed: leave an open list alone
+        was_open = self.view().isVisible()
         current = self.text()
         was_auto = self._auto
         self.blockSignals(True)
@@ -158,6 +173,12 @@ class StationField(QComboBox):
         self.setCurrentIndex(-1)
         self.blockSignals(False)
         self._set_text(current, auto=was_auto)
+        self._shown_header = self._eibi_header
+        if was_open and self.has_options:
+            self.showPopup()  # refreshed while open (new EiBi minute, auto-fill): stay open
+
+    def _header_ok(self) -> bool:
+        return getattr(self, "_shown_header", "") == self._eibi_header
 
     def _on_activated(self, index: int) -> None:
         if not 0 <= index < len(self._rows):
@@ -170,13 +191,46 @@ class StationField(QComboBox):
             self._set_text(value.station, auto=False)
             self.eibiAccepted.emit(value)
 
+    # -- the list opens by itself (IDEA.md §4.7) ----------------------------------------
+    def wants_popup(self) -> bool:
+        """Empty or automatic field with something to offer: show the options."""
+        return self.has_options and (self._auto or not self.text().strip())
+
+    def _open_if_wanted(self) -> None:
+        if self.wants_popup() and not self.view().isVisible():
+            self.showPopup()
+
     def focusInEvent(self, event) -> None:  # noqa: N802
         super().focusInEvent(event)
         if event.reason() in self.POPUP_REASONS:
             self.focused.emit()  # the window refreshes the EiBi group for the current time
-            if self._eibi and (self._auto or not self.text().strip()):
-                QTimer.singleShot(0, self.showPopup)
+            QTimer.singleShot(0, self._open_if_wanted)
 
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802
+        kind = event.type()
+        if kind not in (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress):
+            return False  # (also keeps this filter out of the way while Qt destroys the widgets)
+        if obj is self._edit and kind == QEvent.Type.MouseButtonPress and self.hasFocus():
+            # Already in the field (no focus-in): a click on it when empty opens the list too.
+            self.focused.emit()
+            QTimer.singleShot(0, self._open_if_wanted)
+        elif obj is self._list and kind == QEvent.Type.KeyPress and self._is_typing(event):
+            self.hidePopup()
+            edit = self.lineEdit()
+            edit.setFocus()
+            if self._auto:
+                edit.selectAll()  # the first letter replaces the automatic value
+            QCoreApplication.sendEvent(edit, QKeyEvent(event.type(), event.key(), event.modifiers(), event.text()))
+            return True
+        return super().eventFilter(obj, event)
+
+    @staticmethod
+    def _is_typing(event) -> bool:
+        """A letter, digit, space or Backspace/Delete (not arrows, Enter, Esc or shortcuts)."""
+        if event.key() in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete):
+            return True
+        control = event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
+        return bool(event.text()) and event.text().isprintable() and not control
 
 class EditableCombo(QComboBox):
     """Editable drop-down whose value is free text (mode, language)."""
@@ -236,6 +290,7 @@ class SinpoField(QWidget):
             box.setAlignment(Qt.AlignmentFlag.AlignCenter)
             box.setAccessibleName(f"SINPO {letter}")
             box.textEdited.connect(lambda text, i=i: self._typed(i, text))
+            box.installEventFilter(self)
             legend = QLabel(letter)
             legend.setAlignment(Qt.AlignmentFlag.AlignCenter)
             col.addWidget(box)
@@ -254,6 +309,72 @@ class SinpoField(QWidget):
         self.info.clicked.connect(self.show_help)
         row.addWidget(self.info)
         self._suggested_s: int | None = None
+        # Scale guide under the box with the cursor (S, I, N, P); Esc or leaving the box hides it.
+        self.hint = QLabel(self, Qt.WindowType.ToolTip)
+        self.hint.setObjectName("sinpoHint")
+        self.hint.setTextFormat(Qt.TextFormat.RichText)
+        self.hint.setMargin(6)
+        self.hint.setForegroundRole(QPalette.ColorRole.ToolTipText)
+        self.hint.setBackgroundRole(QPalette.ColorRole.ToolTipBase)
+        self.hint.setAutoFillBackground(True)
+        self.hint.setFrameShape(QFrame.Shape.Box)
+        self.hint_index: int | None = None
+
+    # -- scale guide ----------------------------------------------------------------------
+    def scale(self, index: int) -> tuple[str, list[tuple[str, str]]]:
+        """Name and 5→1 scale of S, I, N or P (the wording of the ⓘ table)."""
+        names = (self.tr("Signal strength"), self.tr("Interference"), self.tr("Noise"),
+                 self.tr("Propagation disturbance"))
+        if index == 0:
+            words = (self.tr("Excellent"), self.tr("Good"), self.tr("Fair"), self.tr("Poor"), self.tr("Barely audible"))
+        else:
+            words = (self.tr("Nil"), self.tr("Slight"), self.tr("Moderate"), self.tr("Severe"), self.tr("Extreme"))
+        return names[index], [(str(5 - k), w) for k, w in enumerate(words)]
+
+    METER = ("≥ S9+10 dB", "S8 … S9+9 dB", "S6 … S7", "S4 … S5", "≤ S3")
+
+    def hint_html(self, index: int) -> str:
+        """The guide for one letter; the row of the digit typed (or suggested, for S) in bold."""
+        name, rows = self.scale(index)
+        current = self.boxes[index].text() or (self.boxes[0].placeholderText() if index == 0 else "")
+        html = f"<b>{self.LETTERS[index]}</b> — {name}<table cellspacing='0' cellpadding='1'>"
+        for k, (digit, word) in enumerate(rows):
+            style = " style='font-weight:bold'" if digit == current else ""
+            meter = f"<td>&nbsp;&nbsp;{self.METER[k]}</td>" if index == 0 else ""
+            html += f"<tr{style}><td align='center'>&nbsp;{digit}&nbsp;</td><td>{word}</td>{meter}</tr>"
+        return html + "</table>"
+
+    def show_hint(self, index: int) -> None:
+        self.hint_index = index
+        self.hint.setText(self.hint_html(index))
+        self.hint.adjustSize()
+        box = self.boxes[index]
+        pos = box.mapToGlobal(QPoint(0, box.height() + 18))  # below the letter under the box
+        screen = box.screen().availableGeometry()
+        pos.setX(max(screen.left(), min(pos.x(), screen.right() - self.hint.width())))
+        self.hint.move(pos)
+        self.hint.show()
+
+    def hide_hint(self) -> None:
+        self.hint_index = None
+        self.hint.hide()
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802
+        if obj in self.boxes[: self.O_INDEX]:
+            index = self.boxes.index(obj)
+            kind = event.type()
+            if kind == QEvent.Type.FocusIn:
+                self.show_hint(index)
+            elif kind == QEvent.Type.FocusOut:
+                if self.hint_index == index:
+                    self.hide_hint()
+            elif kind == QEvent.Type.ShortcutOverride and event.key() == Qt.Key.Key_Escape and self.hint.isVisible():
+                event.accept()  # this Esc closes the guide, not the listening
+                return True
+            elif kind == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape and self.hint.isVisible():
+                self.hide_hint()
+                return True
+        return super().eventFilter(obj, event)
 
     # -- help ---------------------------------------------------------------------------
     def help_html(self) -> str:
@@ -300,6 +421,8 @@ class SinpoField(QWidget):
     def _typed(self, index: int, text: str) -> None:
         if index == 0:
             self._style_s(suggested=False)
+        if self.hint_index == index and self.hint.isVisible():
+            self.hint.setText(self.hint_html(index))
         if text and index < self.O_INDEX - 1:
             self.boxes[index + 1].setFocus()
             self.boxes[index + 1].selectAll()

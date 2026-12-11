@@ -56,3 +56,20 @@ def session_label_parts(started: datetime) -> tuple[int, str]:
     """Day of month and ``HH:MMz`` for ``Session d1, 21:02z``; the text itself is translated in the UI."""
     started = started.astimezone(UTC)
     return started.day, hhmm_z(started)
+
+
+def listened_text(seconds: int | None) -> str:
+    """``12 min`` / ``40 s`` / ``1 h 05 min``; empty when unknown."""
+    if seconds is None:
+        return ""
+    if seconds < 60:
+        return f"{seconds} s"
+    minutes = round(seconds / 60)
+    return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d} min"
+
+
+def clock_text(seconds: int) -> str:
+    """Live counter: ``03:12``, ``1:02:03`` after an hour."""
+    h, rest = divmod(max(0, int(seconds)), 3600)
+    m, s = divmod(rest, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"

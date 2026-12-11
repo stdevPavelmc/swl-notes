@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.stdevPavelmc.swl-notes</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>SWL Notes</name>
+  <summary>Shortwave listening logbook</summary>
+  <summary xml:lang="es">Registro de escuchas de onda corta</summary>
+  <developer id="io.github.stdevpavelmc">
+    <name>Pavel Milanes (CO7WT)</name>
+  </developer>
+  <description>
+    <p>
+      SWL Notes is a desktop logbook for radio listeners. It records what was heard, when (always
+      in UTC) and how: station, mode, language, S-meter level and SINPO, with comments, FLAC
+      recordings, images and other files.
+    </p>
+    <p xml:lang="es">
+      SWL Notes es un registro de escuchas para radioescuchas. Anota qué se oyó, cuándo (siempre en
+      UTC) y cómo: estación, modo, idioma, nivel del medidor S y SINPO, con comentarios, grabaciones
+      FLAC, imágenes y otros archivos.
+    </p>
+    <ul>
+      <li>CAT control through hamlib: frequency, mode and live S-meter, receive only</li>
+      <li xml:lang="es">Control CAT con hamlib: frecuencia, modo y medidor S en vivo, solo recepción</li>
+      <li>EiBi broadcast schedules offered when entering the station</li>
+      <li xml:lang="es">Horarios de emisiones EiBi sugeridos al escribir la estación</li>
+      <li>Export to CSV, ADIF and a readable text log</li>
+      <li xml:lang="es">Exportación a CSV, ADIF y un registro de texto legible</li>
+      <li>Portable data folder and one-click backup</li>
+      <li xml:lang="es">Carpeta de datos portable y copia de seguridad con un clic</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">swl-notes.desktop</launchable>
+  <provides>
+    <binary>swl-notes</binary>
+  </provides>
+  <url type="homepage">https://github.com/stdevPavelmc/swl-notes</url>
+  <url type="bugtracker">https://github.com/stdevPavelmc/swl-notes/issues</url>
+  <categories>
+    <category>HamRadio</category>
+  </categories>
+  <keywords>
+    <keyword>SWL</keyword>
+    <keyword>shortwave</keyword>
+    <keyword>logbook</keyword>
+    <keyword>hamlib</keyword>
+    <keyword>SINPO</keyword>
+    <keyword>EiBi</keyword>
+  </keywords>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-10">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+</component>
