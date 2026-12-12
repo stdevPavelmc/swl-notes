@@ -638,8 +638,13 @@ class MainWindow(QMainWindow):
         if hz <= 0:
             self.notify(self.tr("Tune a frequency first."))
             return ""
+        loc_id = self.panel.location.current_id()
+        loc = self.store.get_item("location", loc_id) if loc_id else None
+        place = web_search.place_of(loc["city"], loc["country"]) if loc else ""
+        period = web_search.day_or_night(self.now(), web_search.grid_longitude(loc["grid_locator"] or "")
+                                         if loc else None)
         text = web_search.search_text(hz, band_for(hz, self.panel.region), self.panel.modulation.value(),
-                                      self.panel.language.value())
+                                      self.panel.language.value(), period, place)
         url = web_search.search_url(text)
         opened = shutil.which("xdg-open") is not None and self.start_detached(["xdg-open", url])
         if not opened:

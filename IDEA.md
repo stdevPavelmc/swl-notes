@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
-| **Versión del documento** | 40 (2026-12-11) |
+| **Versión del documento** | 41 (2026-12-12) |
 | **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
@@ -197,8 +197,11 @@ con la altura aproximada del LED, un dial clásico de la banda actual:
 
 **Buscarla.** El botón *🔎 Buscarla*, junto a Grabar, abre en el navegador (con `xdg-open`; si no
 está, el navegador del sistema) una búsqueda en Google de lo que suena: *radio station on 820 khz
-in English MW*, es decir, la frecuencia en kHz, el idioma si está puesto (sin `?`), la banda (las
-de radioaficionados con *ham*) y el modo salvo AM. La búsqueda se escribe en inglés.
+in English MW heard at night from Camagüey, Cuba*, es decir, la frecuencia en kHz, el idioma si
+está puesto (sin `?`), la banda (las de radioaficionados con *ham*), el modo salvo AM, si es de día
+o de noche en la ubicación y su ciudad y país. Día o noche es aproximado: de 06 a 18 h en la hora
+solar del cuadrado Maidenhead de la ubicación o, si no tiene, en la hora local del ordenador. La
+búsqueda se escribe en inglés.
 
 **Tiempo escuchado.** Junto al SINPO, *Escuchado 03:12* cuenta en vivo desde que se sintonizó la
 frecuencia. Afinar dentro de la tolerancia de estación (±5 kHz) sigue contando; alejarse más, empezar
@@ -1469,7 +1472,7 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 65 | 🎙 Grabar pasa a la fila del SINPO y 📷 Imagen encabeza la columna de botones de los adjuntos; comentarios y adjuntos con el mismo alto | §4.2, §4.3 |
 | 66 | Compartir siempre con la tarjeta (al portapapeles) y el vídeo como pase de la tarjeta y las imágenes, cada una el mismo tiempo | §4.15 |
 | 67 | Dial: la sesión activa en verde y las sesiones anteriores en cian (7 días por defecto, ±1 h, sin repetir) | §4.3 |
-| 68 | *Buscarla*: búsqueda en Google (vía `xdg-open`) con kHz, idioma, banda y modo (salvo AM) | §4.3 |
+| 68 | *Buscarla*: búsqueda en Google (vía `xdg-open`) con kHz, idioma, banda, modo (salvo AM), día o noche en la ubicación y su ciudad y país | §4.3 |
 
 ---
 

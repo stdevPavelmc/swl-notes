@@ -242,7 +242,8 @@ class ListeningPanel(QWidget):
         # Search for it (IDEA.md §4.3): a web search for what is on this frequency, band, mode, language.
         self.search_button = QPushButton(self.tr("🔎 Search for it"))
         self.search_button.setToolTip(self.tr("Search the web (Google) for a radio station on this frequency, "
-                                              "with the band, the mode and the language if set."))
+                                              "with the band, the mode, the language if set, day or night "
+                                              "and the location's city and country."))
         self.search_button.clicked.connect(self.searchRequested)
         details.addWidget(self.search_button)
         height = max(attachments.record_button.sizeHint().height(), self.search_button.sizeHint().height())
