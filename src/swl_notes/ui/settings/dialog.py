@@ -35,11 +35,11 @@ from PySide6.QtWidgets import (
 )
 
 from swl_notes.audio import pipewire
-from swl_notes.domain.dial import DAYS_SETTING as DIAL_DAYS
-from swl_notes.export.share import MASTODON_SETTING
-from swl_notes.domain.dial import DEFAULT_DAYS as DIAL_DEFAULT_DAYS
 from swl_notes.audio.recorder import plan_capture
 from swl_notes.db import Store
+from swl_notes.domain.dial import DAYS_SETTING as DIAL_DAYS
+from swl_notes.domain.dial import DEFAULT_DAYS as DIAL_DEFAULT_DAYS
+from swl_notes.export.share import MASTODON_SETTING
 from swl_notes.ui import theme
 from swl_notes.ui.settings.forms import AntennaForm, ListenerForm, LocationForm, RadioForm
 

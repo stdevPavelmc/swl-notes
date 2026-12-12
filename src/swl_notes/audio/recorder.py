@@ -14,9 +14,8 @@ import numpy as np
 from PySide6.QtCore import QObject, QProcess, Signal
 from PySide6.QtMultimedia import QAudioDevice, QAudioFormat, QAudioSource, QMediaDevices
 
-from swl_notes.audio import TARGET_RATE
+from swl_notes.audio import TARGET_RATE, pipewire
 from swl_notes.audio.decimate import INPUT_RATE, Decimator2
-from swl_notes.audio import pipewire
 from swl_notes.audio.flac import FlacWriter
 
 DEFAULT_MAX_SECONDS = 120

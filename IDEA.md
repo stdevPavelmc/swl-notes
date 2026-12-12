@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
-| **Versión del documento** | 41 (2026-12-12) |
+| **Versión del documento** | 42 (2026-12-12) |
 | **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
@@ -1143,6 +1143,30 @@ encuentran igual con la app instalada que con `make run`.
 - Compatible con todas las dependencias: PySide6 (LGPL v3), hamlib (LGPL/GPL), libsndfile (LGPL),
   pyenchant (LGPL) y numpy (BSD).
 
+### 9.6 Versiones, autores y publicación en GitHub
+
+- **Versiones semánticas** `MAYOR.MENOR.REVISIÓN` (1.1.0): mayor si se rompe la carpeta de datos o
+  la forma de trabajar, menor por funciones nuevas, revisión por correcciones. La versión está en
+  `__init__.py`, `debian/changelog`, `CHANGELOG.md`, la metainfo y la página de manual;
+  `tests/test_version.py` comprueba que coincidan.
+- **`CHANGELOG.md`** en formato *Keep a Changelog*: cada cambio visible entra en *Unreleased* en el
+  mismo commit.
+- **Autores**: idea y realización inicial de **Pavel Milanes, CO7WT** &lt;pavelmc@gmail.com&gt;, en
+  `AUTHORS.md`, en *Acerca de*, en la página de manual, en el README y en `pyproject.toml`. Los
+  colaboradores se añaden a `AUTHORS.md` cuando el mantenedor los nombra o se fusiona un *pull
+  request* suyo (reglas en `AGENTS.md`, que también lee `CLAUDE.md`).
+- **Repositorio** <https://github.com/stdevPavelmc/swl-notes>: todo el desarrollo en la rama
+  `develop`; `main` solo recibe versiones terminadas.
+- **GitHub Actions**:
+  - `develop.yml` (push a `develop` y *pull requests*): ruff, compilación, traducción completa,
+    pruebas y paquete en Docker; deja el artefacto `swl-notes_<versión>~dev<n>+g<commit>_all.deb`
+    (amd64).
+  - `release.yml` (push a `main`): construye y prueba el paquete en Docker en amd64 y arm64 (el
+    paquete es `Architecture: all`: uno sirve para las dos) y crea un **borrador** de release
+    `v<versión>` con el `.deb`, `SHA256SUMS`, la sección del changelog y los commits desde la
+    versión anterior. Se publica a mano.
+- **Wiki** del repositorio con la ayuda para usuarios (en inglés).
+
 ---
 
 ## 10. Riesgos técnicos
@@ -1473,6 +1497,7 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 66 | Compartir siempre con la tarjeta (al portapapeles) y el vídeo como pase de la tarjeta y las imágenes, cada una el mismo tiempo | §4.15 |
 | 67 | Dial: la sesión activa en verde y las sesiones anteriores en cian (7 días por defecto, ±1 h, sin repetir) | §4.3 |
 | 68 | *Buscarla*: búsqueda en Google (vía `xdg-open`) con kHz, idioma, banda, modo (salvo AM), día o noche en la ubicación y su ciudad y país | §4.3 |
+| 69 | Versiones semánticas, `CHANGELOG.md`, `AUTHORS.md`, ramas `develop`/`main`, GitHub Actions (desarrollo y borrador de release amd64 + arm64) y wiki | §9.6 |
 
 ---
 

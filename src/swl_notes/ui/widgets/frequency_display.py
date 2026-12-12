@@ -14,7 +14,7 @@ double click opens the same entry field.
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QRegularExpression, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPolygonF, QRegularExpressionValidator
+from PySide6.QtGui import QColor, QFont, QPainter, QPolygonF, QRegularExpressionValidator
 from PySide6.QtWidgets import QApplication, QLineEdit, QSizePolicy, QWidget
 
 from swl_notes.domain.formats import format_khz, parse_khz

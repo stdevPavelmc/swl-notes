@@ -36,11 +36,10 @@ from PySide6.QtWidgets import (
 )
 
 from swl_notes.cat.client import RigError
-from swl_notes.cat.config import PROTOCOL_GQRX, PROTOCOL_RIGCTLD
+from swl_notes.cat.config import PROTOCOL_GQRX, PROTOCOL_RIGCTLD, CatBackend, RadioCatConfig, cat_config_from_row
+from swl_notes.cat.controller import make_client
 from swl_notes.cat.gqrx import DEFAULT_PORT as GQRX_PORT
 from swl_notes.cat.gqrx import DEFAULT_S9_DBFS, GqrxClient
-from swl_notes.cat.config import CatBackend, RadioCatConfig, cat_config_from_row
-from swl_notes.cat.controller import make_client
 from swl_notes.cat.hamlib_models import hamlib_models, serial_ports
 from swl_notes.cat.levels import format_s_meter
 from swl_notes.cat.managed import RigctldProcess

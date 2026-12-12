@@ -8,11 +8,17 @@ dynamic = ["version"]
 description = "Shortwave listening (SWL) logbook with CAT control, recordings and exports"
 readme = "README.md"
 license = "GPL-3.0-or-later"
+authors = [{ name = "Pavel Milanes, CO7WT", email = "pavelmc@gmail.com" }]
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 # Runtime dependencies (PySide6, soundfile, numpy, pyenchant, hamlib…) come from the
 # distribution packages; they are declared in debian/control.
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/stdevPavelmc/swl-notes"
+Changelog = "https://github.com/stdevPavelmc/swl-notes/blob/main/CHANGELOG.md"
+Issues = "https://github.com/stdevPavelmc/swl-notes/issues"
 
 [project.scripts]
 swl-notes = "swl_notes.app:main"
@@ -29,3 +35,16 @@ swl_notes = ["i18n/*.qm"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# Real errors (pyflakes, syntax, pycodestyle errors and warnings) and import order; long SQL and
+# test-data lines are allowed.
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["swl_notes", "tests"]

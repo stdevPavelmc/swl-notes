@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Release: a push to main builds and tests the package on amd64 and arm64 (in Docker, natively on
+# each architecture) and prepares a DRAFT release v<version> with the .deb, its checksum, the
+# CHANGELOG.md section and the commits since the previous release. A maintainer publishes it.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Version and consistency
+        run: |
+          version=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' src/swl_notes/__init__.py)
+          deb=$(sed -n '1s/^swl-notes (\([^)]*\)).*/\1/p' debian/changelog)
+          echo "version=$version (debian/changelog: $deb)"
+          [ "$version" = "$deb" ] || { echo "::error::__version__ $version != debian/changelog $deb"; exit 1; }
+          grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no [$version] section"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build and test (${{ matrix.arch }})
+    needs: version
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build in Docker (tests, desktop-file-validate and lintian included)
+        run: make deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swl-notes-${{ needs.version.outputs.version }}-${{ matrix.arch }}
+          path: dist/*.deb
+          if-no-files-found: error
+
+  draft:
+    name: Draft release
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # all the history and tags, for the commits since the last release
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Release notes
+        run: |
+          tag="v$VERSION"
+          # the previous release: the newest v* tag that is not this version
+          previous=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$tag" | head -n 1 || true)
+          {
+            awk -v v="$VERSION" '
+              $0 ~ "^## \\[" v "\\]" { on = 1; next }
+              on && /^## \[/ { exit }
+              on && /^\[[^]]+\]: / { exit }
+              on { print }' CHANGELOG.md
+            echo
+            echo "### Install"
+            echo
+            echo "One package for amd64 and arm64 (Ubuntu 26.04 or newer), tested on both:"
+            echo
+            echo '```sh'
+            echo "sudo apt install ./swl-notes_${VERSION}_all.deb"
+            echo '```'
+            if [ -n "$previous" ]; then
+              echo
+              echo "### Commits since $previous"
+              echo
+              git log --no-merges --format='- %s (%h)' "$previous..HEAD"
+              echo
+              echo "**Full changelog:** https://github.com/${GITHUB_REPOSITORY}/compare/$previous...$tag"
+            fi
+          } > notes.md
+          cat notes.md
+      - name: Package and checksum
+        run: |
+          mkdir -p upload
+          cp "artifacts/swl-notes-$VERSION-amd64/swl-notes_${VERSION}_all.deb" upload/
+          # the same Architecture: all package was built and tested on arm64 too
+          ls -l artifacts/*/
+          (cd upload && sha256sum ./*.deb > SHA256SUMS)
+          cat upload/SHA256SUMS
+      - name: Create or refresh the draft
+        run: |
+          tag="v$VERSION"
+          if state=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$state" = "false" ]; then
+              echo "::notice::$tag is already published: nothing to do (bump the version for a new release)"
+              exit 0
+            fi
+            gh release delete "$tag" --yes  # an older draft of this version: replace it
+          fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" \
+            --title "SWL Notes $VERSION" --notes-file notes.md upload/*

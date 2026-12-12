@@ -9,7 +9,15 @@ import pytest
 from swl_notes.db import Store, open_database
 from swl_notes.db.database import SCHEMA_VERSION, migrate
 from swl_notes.domain.bands import (
-    AMATEUR, BROADCAST, CITIZEN, EXTENDED, REGIONS, UTILITY, band_by_code, band_for, bands_for_region,
+    AMATEUR,
+    BROADCAST,
+    CITIZEN,
+    EXTENDED,
+    REGIONS,
+    UTILITY,
+    band_by_code,
+    band_for,
+    bands_for_region,
 )
 from swl_notes.domain.deletion import DeletionService
 from swl_notes.domain.formats import format_khz, from_db, hhmm_z, parse_khz, session_label_parts, to_db
@@ -538,7 +546,14 @@ def test_band_columns_follow_the_region():
 def test_merge_sessions_within_one_hour(tmp_path):
     from swl_notes.db import Store, open_database
     from swl_notes.domain.sessions import (
-        NEXT, NO_NEIGHBOUR, OTHER_LOCATION, PREVIOUS, TOO_FAR, Equipment, SessionService, merge_option,
+        NEXT,
+        NO_NEIGHBOUR,
+        OTHER_LOCATION,
+        PREVIOUS,
+        TOO_FAR,
+        Equipment,
+        SessionService,
+        merge_option,
         merge_sessions,
     )
 

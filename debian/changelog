@@ -1,3 +1,15 @@
+swl-notes (1.1.0) resolute; urgency=medium
+
+  * GQRX as a CAT connection and recording of its audio through PipeWire.
+  * Station Book, reception reports by email (xdg-email) and sharing on
+    X, Facebook, Reddit, Bluesky and Mastodon with an info card and a
+    slideshow video (ffmpeg).
+  * "Search for it" web search; band dial colors for this session and the
+    last week; needle S-meter; listening form layout.
+  * AUTHORS.md and CHANGELOG.md; author in the About box and man page.
+
+ -- Pavel Milanes <pavelmc@gmail.com>  Sat, 12 Dec 2026 12:00:00 +0000
+
 swl-notes (1.0.0) resolute; urgency=medium
 
   * First release: sessions and listenings log, live CAT through hamlib

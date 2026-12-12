@@ -8,6 +8,7 @@ import pytest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from swl_notes.db import Store, open_database
+from swl_notes.db.store import Attachment, Listening, Session
 from swl_notes.domain import mail
 from swl_notes.domain.station_book import (
     BookStation,
@@ -19,7 +20,6 @@ from swl_notes.domain.station_book import (
 )
 from swl_notes.export.data import Entry, Location, Operator
 from swl_notes.export.report import report_for
-from swl_notes.db.store import Attachment, Listening, Session
 from tests.test_ui import Clock, fill
 
 

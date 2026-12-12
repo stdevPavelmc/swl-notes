@@ -36,13 +36,15 @@ other file. Interface in English and Spanish.
 
 ## Install (Ubuntu 26.04)
 
-Download `swl-notes_<version>_all.deb` from the releases, then:
+Download `swl-notes_<version>_all.deb` from the
+[releases](https://github.com/stdevPavelmc/swl-notes/releases), then:
 
 ```bash
-sudo apt install ./swl-notes_1.0.0_all.deb
+sudo apt install ./swl-notes_1.1.0_all.deb
 ```
 
-hamlib's `rigctld` comes with it, as a dependency.
+One package for amd64 and arm64. hamlib's `rigctld` comes with it, as a dependency. The user guide
+is in the [wiki](https://github.com/stdevPavelmc/swl-notes/wiki).
 
 ## Data
 
@@ -66,6 +68,7 @@ is open.
 | Ctrl+P | Play / stop |
 | Ctrl+I | Add image |
 | Ctrl+B | Band list |
+| Ctrl+Shift+B | Station Book |
 | Ctrl+Shift+↑ / ↓ | Merge the selected session with the previous / next one |
 | Ctrl+F | Search the tree |
 | Ctrl+Shift+E | Export… |
@@ -99,6 +102,22 @@ PYTHONPATH=src python3 -m swl_notes.tools.cat_probe --model 1035 --serial /dev/t
 PYTHONPATH=src python3 -m swl_notes.tools.audio_probe --list
 PYTHONPATH=src python3 -m swl_notes.tools.audio_probe --device "USB" --seconds 15
 ```
+
+## Development
+
+All work happens on the `develop` branch; `main` only receives finished versions. Pull requests go
+to `develop`. Versions follow [Semantic Versioning](https://semver.org) and every change is noted
+in [CHANGELOG.md](CHANGELOG.md) under *Unreleased*; [AGENTS.md](AGENTS.md) has the details.
+
+- **develop** (GitHub Actions): lint, tests and a development package
+  `swl-notes_<version>~dev<n>+g<commit>_all.deb` as a build artifact.
+- **main**: the package is built and tested on amd64 and arm64, and a draft release `v<version>`
+  is prepared with the `.deb`, its checksum and the changes since the previous version.
+
+## Authors
+
+Idea and initial realization: **Pavel Milanes, CO7WT** <pavelmc@gmail.com>. Everyone who has
+contributed is listed in [AUTHORS.md](AUTHORS.md). Changes per version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Credits
 

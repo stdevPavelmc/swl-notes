@@ -11,11 +11,11 @@ from PySide6.QtCore import QLocale, QModelIndex, QSortFilterProxyModel, Qt, Sign
 from PySide6.QtGui import QAction, QFont, QKeySequence, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import QLineEdit, QMenu, QTreeView, QVBoxLayout, QWidget
 
+from swl_notes.cat.levels import format_s_meter
 from swl_notes.db.store import Listening, Store
 from swl_notes.domain.bands import band_by_code
 from swl_notes.domain.formats import format_khz, hhmm_z, iso_minutes, listened_text
 from swl_notes.domain.sessions import NEXT, OTHER_LOCATION, PREVIOUS, TOO_FAR, MergeOption, merge_option
-from swl_notes.cat.levels import format_s_meter
 
 KIND_ROLE = Qt.ItemDataRole.UserRole + 1
 KEY_ROLE = Qt.ItemDataRole.UserRole + 2  # NodeKey

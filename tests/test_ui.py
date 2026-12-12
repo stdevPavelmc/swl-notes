@@ -419,6 +419,7 @@ def test_about(qapp, tmp_path):
     try:
         text = w.about_text()
         assert f"SWL Notes {__version__}" in text and str(tmp_path) in text and "EiBi" in text
+        assert "Pavel Milanes, CO7WT" in text and "AUTHORS.md" in text  # the author and the contributors
         assert w.about_action.shortcut().toString() == "F1"
     finally:
         w.shutdown()

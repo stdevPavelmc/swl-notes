@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from swl_notes.paths import DB_NAME
+
 SKIP_DIRS = {".pending"}  # attachments of a listening not saved yet
 SKIP_SUFFIXES = (".part", ".tmp", "-wal", "-shm", "-journal")
 

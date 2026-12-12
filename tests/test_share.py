@@ -4,7 +4,6 @@
 import shutil
 import subprocess
 from dataclasses import replace
-from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 
 import numpy as np

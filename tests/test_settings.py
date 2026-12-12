@@ -2,8 +2,8 @@
 """Phase 5: settings dialog, first-run wizard, interface language and CAT in the main window."""
 
 import shutil
-from datetime import UTC, datetime
 import time
+from datetime import UTC, datetime
 
 import pytest
 from PySide6.QtCore import QCoreApplication
@@ -11,7 +11,6 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from swl_notes.db import Store, open_database
 from swl_notes.domain.bands import REGION_2
-from swl_notes.domain.formats import parse_khz
 from swl_notes.domain.sessions import Equipment, SessionService
 from swl_notes.ui import theme
 from swl_notes.ui.fields import default_languages

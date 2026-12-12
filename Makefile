@@ -2,6 +2,7 @@
 # SWL Notes — build, test and install.
 #
 #   make                build dist/swl-notes_<version>_all.deb inside Docker
+#                       (DEB_VERSION=1.1.0~dev1 make: a development package with that version)
 #   sudo make install   install that .deb with apt
 #
 # See README.md for the other targets.
@@ -13,7 +14,7 @@ LRELEASE := /usr/lib/qt6/bin/lrelease
 TS_FILES := $(wildcard translations/*.ts)
 QM_FILES := $(patsubst translations/%.ts,src/swl_notes/i18n/%.qm,$(TS_FILES))
 
-DOCKER_RUN = docker run --rm --user $$(id -u):$$(id -g) -e HOME=/tmp \
+DOCKER_RUN = docker run --rm --user $$(id -u):$$(id -g) -e HOME=/tmp -e DEB_VERSION \
              -v "$(CURDIR)":/src -w /src $(IMAGE)
 
 .PHONY: all deb image test qm i18n run install uninstall clean
@@ -26,7 +27,7 @@ image:
 deb: image
 	$(DOCKER_RUN) sh docker/build-deb.sh
 	@echo
-	@echo "Built $(DEB) — install it with: sudo make install"
+	@echo "Built $(if $(DEB_VERSION),dist/swl-notes_$(DEB_VERSION)_all.deb,$(DEB)) — install it with: sudo make install"
 
 test: image
 	$(DOCKER_RUN) sh -c 'make qm LRELEASE=$(LRELEASE) && python3 -m pytest -q -p no:cacheprovider'

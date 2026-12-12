@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Development: every push to develop (and every pull request) is linted, tested and built into a
+# development package, <version>~dev<run>+g<commit>, kept as an amd64 artifact.
+name: develop
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: develop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Validate code
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ruff (pyflakes, pycodestyle, import order)
+        run: pipx run "ruff~=0.17" check --output-format=github src tests
+      - name: Byte-compile
+        run: python -m compileall -q src tests
+      - name: Spanish translation complete
+        run: |
+          if grep -q 'type="unfinished"' translations/*.ts; then
+            echo "::error file=translations/swl-notes_es.ts::untranslated strings (run make i18n and translate them)"
+            exit 1
+          fi
+
+  build:
+    name: Test and build (amd64)
+    needs: lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Development version
+        run: |
+          version=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' src/swl_notes/__init__.py)
+          echo "DEB_VERSION=${version}~dev${{ github.run_number }}+g${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Build in Docker (tests, desktop-file-validate and lintian included)
+        run: make deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swl-notes-${{ env.DEB_VERSION }}-amd64
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 30

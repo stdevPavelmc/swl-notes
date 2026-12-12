@@ -22,8 +22,8 @@ import time
 from PySide6.QtCore import QMetaObject, QObject, Qt, QThread, QTimer, Signal, Slot
 
 from swl_notes.cat.client import RigctldClient, RigError
-from swl_notes.cat.gqrx import GqrxClient
 from swl_notes.cat.config import CatBackend, RadioCatConfig
+from swl_notes.cat.gqrx import GqrxClient
 from swl_notes.cat.managed import RigctldProcess
 from swl_notes.cat.modes import normalize_mode
 

@@ -125,8 +125,8 @@ def test_dial_widget_clicks(qapp, monkeypatch):
     w.stationChosen.connect(lambda hz, name: chosen.append((hz, name)))
 
     def click(x, y):
-        from PySide6.QtGui import QMouseEvent
         from PySide6.QtCore import QEvent
+        from PySide6.QtGui import QMouseEvent
         pos = QPointF(x, y)
         w.mousePressEvent(QMouseEvent(QEvent.Type.MouseButtonPress, pos, w.mapToGlobal(pos),
                                       Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,

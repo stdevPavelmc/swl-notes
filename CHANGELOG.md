@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to SWL Notes are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html): **MAJOR** for changes that
+break the data folder or the way the program is used, **MINOR** for new features, **PATCH** for
+fixes.
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-12
+
+### Added
+
+- GQRX as a CAT connection (its rigctld-like protocol on port 7356): frequency, mode and an
+  S-meter calibrated with an "S9 = … dBFS" level; recording of GQRX's own audio through
+  PipeWire (`pw-record`).
+- Station Book (📖, Ctrl+Shift+B): contact person, emails, postal address, notes and aliases
+  of each station; merge a station into another as an alias; add the names from the log.
+- Email Report to Station / Email Report: an English reception report with the listening's
+  details and attachments, opened as a draft in the mail program through `xdg-email`.
+- Share on X, Facebook, Reddit, Bluesky and Mastodon: the post opens with the text, an info
+  card is on the clipboard, and a folder holds the card, the images, the other files and an
+  MP4 slideshow of the card and the images over the recording (`ffmpeg`).
+- "Search for it": a Google search, through `xdg-open`, for the frequency, language, band,
+  mode, day or night at the location and its city and country.
+- Band dial: the active session's stations in green, older sessions' from the last 7 days
+  (around this hour, once each) in cyan.
+- AUTHORS.md, this changelog, and the author in the About box, the man page and the README.
+- GitHub Actions: tests and a development package on `develop`, amd64 + arm64 checked
+  packages and a draft release on `main`.
+
+### Changed
+
+- Needle S-meter on the LED panel instead of the bar meter.
+- Listening form: Record and Search for it after the SINPO, Image at the top of the
+  attachments' side column, comments and attachments of equal height.
+- "Band dial history" defaults to 7 days (it was 30).
+- `make install` reinstalls the same version.
+
+### Database
+
+- Schema v8: `radio.cat_protocol` and `radio.s9_dbfs` (GQRX).
+- Schema v9: `station_book` and `station_alias`. Both migrations run by themselves at start.
+
+## [1.0.0] - 2026-12-10
+
+### Added
+
+- First release: sessions and listenings log, live CAT through hamlib (receive only), LED
+  frequency display and S-meter, FLAC recordings, images and any file as attachments.
+- Export to CSV, ADIF and Human Text; one-click .zip backup.
+- EiBi broadcast schedules offered in the Station drop-down.
+- Band dial above the LED with logged and EiBi stations; band list by ITU region.
+- Listened time, readable recording names, session merge.
+- English and Spanish interface, icon, man page, AppStream metainfo, About (F1).
+
+## [0.1.0] - 2026-12-10
+
+### Added
+
+- Project skeleton, empty main window, Spanish translation pipeline and Debian packaging
+  built in Docker.
+
+[Unreleased]: https://github.com/stdevPavelmc/swl-notes/compare/v1.1.0...develop
+[1.1.0]: https://github.com/stdevPavelmc/swl-notes/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/stdevPavelmc/swl-notes/compare/v0.1.0...v1.0.0
+[0.1.0]: https://github.com/stdevPavelmc/swl-notes/releases/tag/v0.1.0

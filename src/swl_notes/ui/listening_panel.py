@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
     QGridLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -18,10 +19,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pathlib import Path
-
 from swl_notes.db.store import Attachment, Listening, StationCandidate
+from swl_notes.domain.attachments import PendingFile
 from swl_notes.domain.bands import BandChoice, band_columns, band_for
+from swl_notes.domain.smeter import Levels, suggested_sinpo_s
 from swl_notes.ui import theme
 from swl_notes.ui.fields import (
     AutoFillTimer,
@@ -30,13 +31,11 @@ from swl_notes.ui.fields import (
     SinpoField,
     StationField,
 )
-from swl_notes.domain.attachments import PendingFile
-from swl_notes.domain.smeter import Levels, suggested_sinpo_s
 from swl_notes.ui.spell import SpellChecker, SpellTextEdit
-from swl_notes.ui.widgets.frequency_display import FrequencyDisplay
+from swl_notes.ui.widgets.attachments import AttachmentEntry, AttachmentsArea, TransportButton, has_attachable
 from swl_notes.ui.widgets.band_dial import BandDial
 from swl_notes.ui.widgets.band_picker import BandPicker
-from swl_notes.ui.widgets.attachments import AttachmentEntry, AttachmentsArea, TransportButton, has_attachable
+from swl_notes.ui.widgets.frequency_display import FrequencyDisplay
 from swl_notes.ui.widgets.smeter import SMeter
 
 NEW, VIEWING, EDITING = "new", "viewing", "editing"

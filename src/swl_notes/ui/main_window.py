@@ -25,42 +25,39 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from swl_notes.cat.config import cat_config_from_row
-from swl_notes.cat.controller import CONNECTED, CONNECTING, ERROR, OFF, CatController
-from swl_notes.audio.flac import normalize_flac
 from swl_notes.audio import pipewire
+from swl_notes.audio.flac import normalize_flac
 from swl_notes.audio.player import AudioPlayer
 from swl_notes.audio.recorder import AudioRecorder
+from swl_notes.cat.config import cat_config_from_row
+from swl_notes.cat.controller import CONNECTED, CONNECTING, ERROR, OFF, CatController
 from swl_notes.db.store import Listening, Store
+from swl_notes.domain import dial, mail, web_search
 from swl_notes.domain.attachments import AttachmentService
-from swl_notes.export.data import SESSION as EXPORT_SESSION
-from swl_notes.export.data import Scope
 from swl_notes.domain.bands import band_for
-from swl_notes.eibi.schedule import is_broadcast, on_air
 from swl_notes.domain.deletion import DeletionPlan, DeletionService
-from swl_notes.domain import dial
 from swl_notes.domain.formats import format_khz, hhmm_z, utc_now
 from swl_notes.domain.sessions import Equipment, MergeOption, SessionService, merge_sessions
-from swl_notes.domain.suggestions import Suggestions
-from swl_notes.domain import mail
 from swl_notes.domain.station_book import StationBook
-from swl_notes.domain import web_search
-from swl_notes.export.data import entry_for
-from swl_notes.export.report import report_for
+from swl_notes.domain.suggestions import Suggestions
+from swl_notes.eibi.schedule import is_broadcast, on_air
 from swl_notes.export import share
+from swl_notes.export.data import SESSION as EXPORT_SESSION
+from swl_notes.export.data import Scope, entry_for
+from swl_notes.export.report import report_for
 from swl_notes.paths import PERSONAL_DICT_NAME
 from swl_notes.ui import theme
-from swl_notes.ui.fields import default_languages
-from swl_notes.ui.settings.dialog import SettingsDialog, SettingsResult, gqrx_input_label, suggested_languages
-from swl_notes.ui.settings.wizard import FirstRunWizard, needs_first_run
-from swl_notes.ui.listening_panel import EDITING, NEW, VIEWING, ListeningPanel
-from swl_notes.ui.session_tree import BAND, LISTENING, MONTH, SESSION, YEAR, NodeKey, SessionTree, gap_text
 from swl_notes.ui.eibi import AUTO_SETTING as EIBI_AUTO
 from swl_notes.ui.eibi import EibiService, eibi_items
 from swl_notes.ui.export_dialog import ExportDialog, ExportResult, scope_for_key
+from swl_notes.ui.fields import default_languages
+from swl_notes.ui.listening_panel import EDITING, NEW, VIEWING, ListeningPanel
+from swl_notes.ui.session_tree import BAND, LISTENING, MONTH, SESSION, YEAR, NodeKey, SessionTree, gap_text
+from swl_notes.ui.settings.dialog import SettingsDialog, SettingsResult, gqrx_input_label, suggested_languages
+from swl_notes.ui.settings.wizard import FirstRunWizard, needs_first_run
+from swl_notes.ui.share_card import paint_card
 from swl_notes.ui.spell import SpellChecker
 from swl_notes.ui.station_book import StationBookWindow
-from swl_notes.ui.share_card import paint_card
 from swl_notes.ui.widgets.attachments import file_urls, has_attachable, mmss
 
 STATUS_TIMEOUT_MS = 8000
@@ -852,16 +849,20 @@ class MainWindow(QMainWindow):
 
     # -- about ------------------------------------------------------------------------
     def about_text(self) -> str:
-        from swl_notes import __version__
+        from swl_notes import __url__, __version__
 
         return self.tr(
             "<h3>SWL Notes {version}</h3>"
             "<p>Shortwave listening logbook.</p>"
+            "<p>Idea and initial realization: Pavel Milanes, CO7WT "
+            "&lt;<a href=\"mailto:pavelmc@gmail.com\">pavelmc@gmail.com</a>&gt;.<br>"
+            "Contributors: see <a href=\"{home}/blob/main/AUTHORS.md\">AUTHORS.md</a>.<br>"
+            "<a href=\"{home}\">{home}</a></p>"
             "<p>Data folder:<br><a href=\"{url}\">{folder}</a></p>"
             "<p>Broadcast schedules: <a href=\"http://www.eibispace.de/\">EiBi</a> by Eike Bierwirth.<br>"
             "CAT control: <a href=\"https://hamlib.github.io/\">Hamlib</a> (receive only).</p>"
             "<p>License: GPL-3.0-or-later.</p>"
-        ).format(version=__version__, folder=html.escape(str(self.data_dir)),
+        ).format(version=__version__, home=__url__, folder=html.escape(str(self.data_dir)),
                  url=QUrl.fromLocalFile(str(self.data_dir)).toString())
 
     def show_about(self) -> None:

@@ -25,3 +25,7 @@ endif
 
 execute_after_dh_auto_clean:
 	rm -rf src/swl_notes/i18n/*.qm build src/*.egg-info
+
+# The upstream CHANGELOG.md becomes /usr/share/doc/swl-notes/changelog.gz.
+override_dh_installchangelogs:
+	dh_installchangelogs CHANGELOG.md

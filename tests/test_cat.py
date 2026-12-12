@@ -2,7 +2,6 @@
 """CAT client tests against hamlib's dummy rig (model 1), launched as a managed rigctld."""
 
 import shutil
-
 import time
 
 import pytest
