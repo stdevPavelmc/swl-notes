@@ -9,6 +9,16 @@ fixes.
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Listener → **Physical QSL Address** (4 lines): the email reception reports add it
+  after the QSL request, as the postal address for a paper QSL card.
+- About (F1) links to the user guide on the project wiki.
+
+### Database
+
+- Schema v10: `operator.qsl_address`.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added

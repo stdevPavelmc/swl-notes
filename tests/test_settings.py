@@ -166,6 +166,17 @@ def test_listener_region_and_language(dialog, store):
     assert store.listenings()[0].band == "40m-ham"
 
 
+def test_listener_qsl_address(dialog, store):
+    box = dialog.listener.qsl_address
+    assert dialog.listener.layout().labelForField(box).text() == "Physical QSL Address"
+    assert box.height() >= box.fontMetrics().lineSpacing() * 4  # four lines in view
+    box.setPlainText("Pavel Milanes\n\n  Calle 1 #23  \nCamagüey 70100\nCuba\nextra line")
+    dialog.save()
+    assert store.get_operator()["qsl_address"] == "Pavel Milanes\nCalle 1 #23\nCamagüey 70100\nCuba"  # 4 lines kept
+    dialog.load()
+    assert box.toPlainText() == "Pavel Milanes\nCalle 1 #23\nCamagüey 70100\nCuba"
+
+
 def test_general_settings_and_languages(dialog, store):
     g = dialog.general
     g.tolerance.setValue(8)

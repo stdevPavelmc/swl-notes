@@ -46,6 +46,7 @@ from swl_notes.cat.managed import RigctldProcess
 from swl_notes.cat.modes import normalize_mode
 from swl_notes.domain.bands import EXTENDED, REGIONS
 from swl_notes.domain.formats import format_khz
+from swl_notes.export.report import QSL_ADDRESS_LINES, qsl_address_lines
 
 GRID_RE = re.compile(r"^[A-Ra-r]{2}[0-9]{2}([A-Xa-x]{2})?$")
 BAUDS = (1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
@@ -122,6 +123,16 @@ class ListenerForm(QWidget):
         )
         self.region.setToolTip(self.tr("The band edges follow your ITU region. Changing it recalculates the band "
                                   "of every saved listening."))
+        # Physical QSL address (IDEA.md §4.14): 4 lines, added to the email reports for paper QSL cards.
+        self.qsl_address = QPlainTextEdit()
+        self.qsl_address.setPlaceholderText(self.tr("Name\nStreet and number\nCity, postal code\nCountry"))
+        self.qsl_address.setToolTip(self.tr("Up to 4 lines. The email reception reports include it so the "
+                                            "station can send you a paper QSL card."))
+        self.qsl_address.setTabChangesFocus(True)
+        self.qsl_address.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        lines = self.qsl_address.fontMetrics().lineSpacing() * QSL_ADDRESS_LINES
+        frame = self.qsl_address.frameWidth() * 2 + int(self.qsl_address.document().documentMargin() * 2)
+        self.qsl_address.setFixedHeight(lines + frame + 2)
         self.language = QComboBox()
         self.language.addItem(self.tr("Automatic (system language)"), "auto")
         for code in languages:
@@ -129,9 +140,10 @@ class ListenerForm(QWidget):
         form.addRow(self.tr("First name"), self.first_name)
         form.addRow(self.tr("Last name"), self.last_name)
         form.addRow(self.tr("Callsign"), self.callsign)
+        form.addRow(self.tr("Physical QSL Address"), self.qsl_address)
         form.addRow(self.tr("ITU region"), self.region)
         form.addRow(self.tr("Interface language"), self.language)
-        for w in (self.first_name, self.last_name, self.callsign):
+        for w in (self.first_name, self.last_name, self.callsign, self.qsl_address):
             w.textChanged.connect(self.changed)
         for c in (self.region, self.language):
             c.currentIndexChanged.connect(self.changed)
@@ -140,6 +152,7 @@ class ListenerForm(QWidget):
         self.first_name.setText(values.get("first_name") or "")
         self.last_name.setText(values.get("last_name") or "")
         self.callsign.setText(values.get("callsign") or "")
+        self.qsl_address.setPlainText(values.get("qsl_address") or "")
         _select_data(self.region, values.get("itu_region") or EXTENDED)
         language = values.get("ui_language") or "en"
         if self.language.findData(language) < 0:
@@ -148,7 +161,9 @@ class ListenerForm(QWidget):
 
     def values(self) -> dict:
         return {"first_name": self.first_name.text().strip(), "last_name": self.last_name.text().strip(),
-                "callsign": self.callsign.text().strip().upper(), "itu_region": self.region.currentData(),
+                "callsign": self.callsign.text().strip().upper(),
+                "qsl_address": "\n".join(qsl_address_lines(self.qsl_address.toPlainText())),
+                "itu_region": self.region.currentData(),
                 "ui_language": self.language.currentData()}
 
     def problem(self) -> str | None:

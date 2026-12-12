@@ -83,8 +83,10 @@ def test_add_names_skips_known(book):
 def test_migration_is_idempotent(tmp_path):
     from swl_notes.db.database import MIGRATIONS
     conn = open_database(tmp_path / "db.sqlite")
-    MIGRATIONS[-1](conn, "en")  # again: nothing breaks
+    for migration in MIGRATIONS[-2:]:  # v9 and v10 again: nothing breaks
+        migration(conn, "en")
     assert conn.execute("SELECT COUNT(*) FROM station_book").fetchone()[0] == 0
+    assert conn.execute("SELECT qsl_address FROM operator").fetchone()[0] == ""
     conn.close()
 
 
@@ -113,6 +115,15 @@ def test_report_text(tmp_path):
                  "a recording", "QSL", "Pavel Milanes", "CO7WT"):
         assert text in body, text
     assert report.files == [tmp_path / "rec.flac"]
+    assert "postal address" not in body  # no QSL address set: no paragraph
+
+
+def test_report_includes_the_qsl_address(tmp_path):
+    op = Operator("Pavel", "Milanes", "CO7WT", "Pavel Milanes\nCalle 1 #23\n\nCamagüey 70100\nCuba")
+    body = report_for(_entry(tmp_path), op, tmp_path).body
+    assert ("For a paper QSL card, my postal address is:\n    Pavel Milanes\n    Calle 1 #23\n"
+            "    Camagüey 70100\n    Cuba\n") in body
+    assert body.index("QSL card or eQSL") < body.index("postal address") < body.index("Best regards")
 
 
 def test_compose_prefers_xdg_email(tmp_path):

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
-| **Versión del documento** | 42 (2026-12-12) |
+| **Versión del documento** | 43 (2026-12-12) |
 | **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
@@ -447,7 +447,7 @@ desplegables, pero las escuchas antiguas lo conservan.
 
 | Pestaña | Contenido |
 |---|---|
-| **Radioescucha** | Nombre, apellidos, indicativo (opcional), **región UIT** (1, 2, 3 o *Extendido*, por defecto *Extendido*, con tooltip; §5.2) e **idioma de la interfaz** (§4.12) |
+| **Radioescucha** | Nombre, apellidos, indicativo (opcional), **dirección postal para QSL** (*Physical QSL Address*, 4 líneas; §4.14), **región UIT** (1, 2, 3 o *Extendido*, por defecto *Extendido*, con tooltip; §5.2) e **idioma de la interfaz** (§4.12) |
 | **Perfiles de escucha** | Nombre, país, provincia, ciudad y Grid Locator opcional (formato `AA00aa` validado) |
 | **Radios** | Nombre y casilla *Soporta CAT*. Con CAT: conexión (`rigctld` propio o externo), parámetros y tiempos (§7.2), y botón **Probar conexión** |
 | **Antenas** | Lista. Por defecto: *Telescópica integrada* e *Hilo largo* |
@@ -539,6 +539,8 @@ cambios, primero se guarda). Va **en inglés**: asunto *Reception report: estaci
 UTC*; cuerpo con estación, fecha, horas (inicio–fin con el tiempo escuchado), frecuencia y banda,
 modo, idioma, SINPO, nivel S (media, mínimo y pico), receptor, antena, ubicación con locator,
 comentarios, la lista de adjuntos y la petición de QSL, firmado con el nombre, indicativo y ciudad.
+Si en *⚙ → Radioescucha* hay **dirección postal para QSL** (hasta 4 líneas; las vacías se quitan),
+tras la petición va *For a paper QSL card, my postal address is:* con esas líneas sangradas.
 
 SWL Notes **no envía nada**: abre un borrador en el programa de correo del sistema con `xdg-email`
 (xdg-utils), que entrega los adjuntos (Thunderbird, Evolution, KMail…). Sin `xdg-email` se usa un
@@ -1027,7 +1029,8 @@ se guarda dentro de la propia base de datos, así que no se usa `~/.config`.
 
 ```
 operator    (id=1, first_name, last_name, callsign, ui_language,
-             itu_region ['1'|'2'|'3'|'extended'])               -- migración v2
+             itu_region ['1'|'2'|'3'|'extended'],               -- migración v2
+             qsl_address)                                       -- migración v10: hasta 4 líneas
 location    (id, name, country, province, city, grid_locator?, archived)
 radio       (id, name, has_cat,
              cat_backend ['managed'|'external'],
@@ -1498,6 +1501,7 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 67 | Dial: la sesión activa en verde y las sesiones anteriores en cian (7 días por defecto, ±1 h, sin repetir) | §4.3 |
 | 68 | *Buscarla*: búsqueda en Google (vía `xdg-open`) con kHz, idioma, banda, modo (salvo AM), día o noche en la ubicación y su ciudad y país | §4.3 |
 | 69 | Versiones semánticas, `CHANGELOG.md`, `AUTHORS.md`, ramas `develop`/`main`, GitHub Actions (desarrollo y borrador de release amd64 + arm64) y wiki | §9.6 |
+| 70 | Dirección postal para QSL en papel (4 líneas) en *Radioescucha*, incluida en los informes por correo | §4.10, §4.14 |
 
 ---
 

@@ -53,6 +53,12 @@ class Operator:
     first_name: str = ""
     last_name: str = ""
     callsign: str = ""
+    qsl_address: str = ""  # up to 4 lines, for paper QSL cards (Settings → Listener)
+
+
+def operator_of(store: Store) -> Operator:
+    op = store.get_operator()
+    return Operator(op["first_name"], op["last_name"], op["callsign"], op["qsl_address"])
 
 
 @dataclass
@@ -116,8 +122,7 @@ def collect(store: Store, scope: Scope) -> ExportData:
                             loc_row["grid_locator"] or "") if loc_row else None
         entries.append(Entry(lst, session, band.label, band.service, location,
                              radios.get(lst.radio_id), antennas.get(lst.antenna_id), store.attachments(lst.id)))
-    op = store.get_operator()
-    return ExportData(entries, Operator(op["first_name"], op["last_name"], op["callsign"]))
+    return ExportData(entries, operator_of(store))
 
 
 def entry_for(store: Store, listening_id: int) -> tuple[Entry, Operator] | None:
@@ -134,5 +139,4 @@ def entry_for(store: Store, listening_id: int) -> tuple[Entry, Operator] | None:
                         loc_row["grid_locator"] or "") if loc_row else None
     entry = Entry(lst, session, band.label, band.service, location, store.names("radio").get(lst.radio_id),
                   store.names("antenna").get(lst.antenna_id), store.attachments(lst.id))
-    op = store.get_operator()
-    return entry, Operator(op["first_name"], op["last_name"], op["callsign"])
+    return entry, operator_of(store)

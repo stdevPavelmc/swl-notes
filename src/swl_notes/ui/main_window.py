@@ -854,6 +854,8 @@ class MainWindow(QMainWindow):
         return self.tr(
             "<h3>SWL Notes {version}</h3>"
             "<p>Shortwave listening logbook.</p>"
+            "<p><b>Help:</b> the user guide is on the project wiki<br>"
+            "<a href=\"{home}/wiki\">{home}/wiki</a></p>"
             "<p>Idea and initial realization: Pavel Milanes, CO7WT "
             "&lt;<a href=\"mailto:pavelmc@gmail.com\">pavelmc@gmail.com</a>&gt;.<br>"
             "Contributors: see <a href=\"{home}/blob/main/AUTHORS.md\">AUTHORS.md</a>.<br>"

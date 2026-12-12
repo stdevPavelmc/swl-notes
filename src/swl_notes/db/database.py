@@ -241,9 +241,18 @@ def _migrate_v9(conn: sqlite3.Connection, language: str) -> None:
         conn.execute(statement)  # not executescript(): it would commit the open transaction
 
 
+def _migrate_v10(conn: sqlite3.Connection, language: str) -> None:
+    # Physical QSL address (Settings → Listener, up to 4 lines) for the paper QSL card asked for in
+    # the email reception reports (IDEA.md §4.14).
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(operator)")}
+    if "qsl_address" not in columns:
+        conn.execute("ALTER TABLE operator ADD COLUMN qsl_address TEXT NOT NULL DEFAULT ''")
+
+
 MIGRATIONS: list[Callable[[sqlite3.Connection, str], None]] = [_migrate_v1, _migrate_v2, _migrate_v3,
                                                                _migrate_v4, _migrate_v5, _migrate_v6,
-                                                               _migrate_v7, _migrate_v8, _migrate_v9]
+                                                               _migrate_v7, _migrate_v8, _migrate_v9,
+                                                               _migrate_v10]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

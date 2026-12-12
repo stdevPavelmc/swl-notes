@@ -420,6 +420,7 @@ def test_about(qapp, tmp_path):
         text = w.about_text()
         assert f"SWL Notes {__version__}" in text and str(tmp_path) in text and "EiBi" in text
         assert "Pavel Milanes, CO7WT" in text and "AUTHORS.md" in text  # the author and the contributors
+        assert 'href="https://github.com/stdevPavelmc/swl-notes/wiki"' in text  # help on the wiki
         assert w.about_action.shortcut().toString() == "F1"
     finally:
         w.shutdown()

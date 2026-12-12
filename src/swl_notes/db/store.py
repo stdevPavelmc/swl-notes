@@ -140,7 +140,7 @@ class Store:
         return self.conn.execute("SELECT * FROM operator WHERE id = 1").fetchone()
 
     def update_operator(self, **values: str) -> None:
-        allowed = {"first_name", "last_name", "callsign", "ui_language"}
+        allowed = {"first_name", "last_name", "callsign", "ui_language", "qsl_address"}
         if not values.keys() <= allowed:
             raise ValueError(f"unknown operator fields: {set(values) - allowed}")
         sets = ", ".join(f"{k} = ?" for k in values)

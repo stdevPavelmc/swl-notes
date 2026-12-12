@@ -14,6 +14,7 @@ from swl_notes.domain.formats import format_khz, listened_text
 from swl_notes.export.data import Entry, Operator
 
 LABEL_WIDTH = 11
+QSL_ADDRESS_LINES = 4  # Settings → Listener → Physical QSL Address
 
 
 @dataclass
@@ -66,6 +67,11 @@ def detail_lines(entry: Entry) -> list[str]:
     return lines
 
 
+def qsl_address_lines(text: str, limit: int = QSL_ADDRESS_LINES) -> list[str]:
+    """The non-empty lines of the QSL address, at most ``limit``."""
+    return [line.strip() for line in (text or "").splitlines() if line.strip()][:limit]
+
+
 def report_for(entry: Entry, operator: Operator, data_dir: Path, to: list[str] | None = None,
                person: str = "", station_name: str = "") -> Report:
     lst = entry.listening
@@ -95,8 +101,11 @@ def report_for(entry: Entry, operator: Operator, data_dir: Path, to: list[str] |
             kinds.append("other files")
         body += ["", f"Attached: {' and '.join(kinds) or 'files'} of the reception ({len(files)} "
                  f"file{'s' if len(files) != 1 else ''})."]
-    body += ["", "I would be grateful if you could confirm this report with a QSL card or eQSL.", "",
-             "Thank you for your programmes. Best regards / 73,"]
+    body += ["", "I would be grateful if you could confirm this report with a QSL card or eQSL."]
+    address = qsl_address_lines(operator.qsl_address)
+    if address:
+        body += ["", "For a paper QSL card, my postal address is:", *(f"    {line}" for line in address)]
+    body += ["", "Thank you for your programmes. Best regards / 73,"]
     name = f"{operator.first_name} {operator.last_name}".strip()
     if name:
         body.append(name)
