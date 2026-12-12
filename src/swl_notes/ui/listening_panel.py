@@ -6,8 +6,8 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
-    QFormLayout,
     QFrame,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -131,6 +131,7 @@ class ListeningPanel(QWidget):
     stationFocused = Signal()
     saveRequested = Signal()
     discardRequested = Signal()
+    searchRequested = Signal()  # Search for it (IDEA.md §4.3)
     editRequested = Signal()
     equipmentChanged = Signal()
     catClicked = Signal()
@@ -226,6 +227,8 @@ class ListeningPanel(QWidget):
         self.language = EditableCombo()
         self.language.setMinimumWidth(180)
         self.sinpo = SinpoField()
+        attachments = AttachmentsArea()
+        self.attachments = attachments
         details = QHBoxLayout()
         details.addWidget(self.modulation)
         details.addWidget(self.language)
@@ -234,6 +237,17 @@ class ListeningPanel(QWidget):
         sinpo_label.setBuddy(self.sinpo.boxes[0])
         details.addWidget(sinpo_label)
         details.addWidget(self.sinpo)
+        details.addSpacing(12)
+        details.addWidget(attachments.record_button)  # Ctrl+R records a clip (IDEA.md §4.10)
+        # Search for it (IDEA.md §4.3): a web search for what is on this frequency, band, mode, language.
+        self.search_button = QPushButton(self.tr("🔎 Search for it"))
+        self.search_button.setToolTip(self.tr("Search the web (Google) for a radio station on this frequency, "
+                                              "with the band, the mode and the language if set."))
+        self.search_button.clicked.connect(self.searchRequested)
+        details.addWidget(self.search_button)
+        height = max(attachments.record_button.sizeHint().height(), self.search_button.sizeHint().height())
+        for button in (attachments.record_button, self.search_button):
+            button.setFixedHeight(height)  # one height for both, whatever their emoji
         details.addStretch(1)
         # Listened time (IDEA.md §4.3): live since tuning in; the stored one when a listening is loaded.
         self.listened = QLabel()
@@ -243,15 +257,31 @@ class ListeningPanel(QWidget):
         self.comments.setPlaceholderText(self.tr("Comments… (Enter = new line, Ctrl+Enter = save)"))
         self.comments.submitted.connect(self.saveRequested)
 
-        form = QFormLayout()
-        form.addRow(self.tr("Station"), station_row)
-        form.addRow(self.tr("Mode · Language"), details)
-        form.addRow(self.tr("Comments"), self.comments)
-        form.labelForField(station_row).setBuddy(self.station)
-        form.labelForField(details).setBuddy(self.modulation)
+        # Station, Mode · Language and Comments share the label column; the comments block and the
+        # attachments block (list + side buttons) split the free height in half.
+        form = QGridLayout()
+        form.setColumnStretch(1, 1)
+        rows = ((self.tr("Station"), station_row, self.station),
+                (self.tr("Mode · Language"), details, self.modulation),
+                (self.tr("Comments"), self.comments, self.comments))
+        for row, (text, field, buddy) in enumerate(rows):
+            label = QLabel(text)
+            label.setBuddy(buddy)
+            top = field is self.comments
+            label.setAlignment(Qt.AlignmentFlag.AlignLeft
+                               | (Qt.AlignmentFlag.AlignTop if top else Qt.AlignmentFlag.AlignVCenter))
+            if top:
+                label.setContentsMargins(0, 4, 0, 0)
+            form.addWidget(label, row, 0, Qt.AlignmentFlag.AlignTop if top else Qt.AlignmentFlag.AlignVCenter)
+            if isinstance(field, QWidget):
+                form.addWidget(field, row, 1)
+            else:
+                form.addLayout(field, row, 1)
+        form.addWidget(attachments.title, 3, 0, 1, 2)
+        form.addWidget(attachments, 4, 0, 1, 2)
+        form.setRowStretch(2, 1)
+        form.setRowStretch(4, 1)
 
-        attachments = AttachmentsArea()
-        self.attachments = attachments
         self.pending: list[PendingFile] = []  # new attachments, saved with the listening
         self.saved: list[Attachment] = []  # attachments of the loaded listening
         self.comments.imageReceived.connect(self.imagesOffered)
@@ -272,8 +302,7 @@ class ListeningPanel(QWidget):
         layout.addWidget(self.strip)
         layout.addLayout(equipment)
         layout.addLayout(freq_row)
-        layout.addLayout(form)
-        layout.addWidget(attachments, 1)  # the comments keep half their old height; the rest goes here
+        layout.addLayout(form, 1)
         layout.addLayout(actions)
         self.comments.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 

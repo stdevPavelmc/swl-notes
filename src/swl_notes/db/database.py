@@ -217,9 +217,33 @@ def _migrate_v8(conn: sqlite3.Connection, language: str) -> None:
         conn.execute("ALTER TABLE radio ADD COLUMN s9_dbfs REAL NOT NULL DEFAULT -73.0")
 
 
+def _migrate_v9(conn: sqlite3.Connection, language: str) -> None:
+    # Station Book (IDEA.md §4.14): stations' contact data for reception reports. Separate from the
+    # station names typed in listenings, which are never changed by it.
+    for statement in (
+        """CREATE TABLE IF NOT EXISTS station_book (
+            id        INTEGER PRIMARY KEY,
+            name      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            person    TEXT NOT NULL DEFAULT '',
+            emails    TEXT NOT NULL DEFAULT '',   -- "a@x.org, b@y.org"
+            address1  TEXT NOT NULL DEFAULT '',
+            address2  TEXT NOT NULL DEFAULT '',
+            notes     TEXT NOT NULL DEFAULT ''
+        )""",
+        """CREATE TABLE IF NOT EXISTS station_alias (
+            id          INTEGER PRIMARY KEY,
+            station_id  INTEGER NOT NULL REFERENCES station_book(id) ON DELETE CASCADE,
+            alias       TEXT NOT NULL,
+            UNIQUE (station_id, alias)
+        )""",
+        """CREATE INDEX IF NOT EXISTS station_alias_station ON station_alias(station_id)""",
+    ):
+        conn.execute(statement)  # not executescript(): it would commit the open transaction
+
+
 MIGRATIONS: list[Callable[[sqlite3.Connection, str], None]] = [_migrate_v1, _migrate_v2, _migrate_v3,
                                                                _migrate_v4, _migrate_v5, _migrate_v6,
-                                                               _migrate_v7, _migrate_v8]
+                                                               _migrate_v7, _migrate_v8, _migrate_v9]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

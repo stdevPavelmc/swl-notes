@@ -538,3 +538,29 @@ def test_old_recordings_get_the_new_names(env):
     assert by_id[dropped].endswith("L000001_rec3.flac") and by_id[gone].endswith("L000001_rec4.flac")
     assert len(renamed) == 2 and all((root / new).is_file() and not (root / old_).exists() for old_, new in renamed)
     assert service.rename_old_recordings() == []  # nothing left to do on the next start
+
+
+def test_layout_record_after_sinpo_and_blocks_of_equal_height(window_env):
+    from PySide6.QtWidgets import QApplication
+
+    window, *_ = window_env
+    panel = window.panel
+    area = panel.attachments
+    window.resize(1400, 900)
+    window.show()
+    QApplication.processEvents()
+    record, info, image = area.record_button, panel.sinpo.info, area.image_button
+    # Record sits right of the SINPO ⓘ, on the same row
+    assert record.mapTo(panel, record.rect().topLeft()).x() > info.mapTo(panel, info.rect().topRight()).x()
+    assert abs(record.mapTo(panel, record.rect().center()).y() - info.mapTo(panel, info.rect().center()).y()) < 12
+    # Image heads the column right of the list, as wide as the email buttons
+    assert image.parent() is area and image.width() == area.email_button.width()
+    assert image.geometry().bottom() < area.email_station_button.geometry().top()
+    assert image.mapTo(area, image.rect().topLeft()).x() > area.list.geometry().right()
+    # the comments block and the attachments block (list + buttons) share the free height evenly
+    for height in (900, 1100):
+        window.resize(1400, height)
+        QApplication.processEvents()
+        assert abs(panel.comments.height() - area.height()) <= 1
+        assert area.list.height() == area.height()
+    window.hide()

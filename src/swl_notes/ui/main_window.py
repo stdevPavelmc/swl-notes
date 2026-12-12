@@ -4,10 +4,11 @@
 from __future__ import annotations
 
 import html
+import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QLocale, Qt, QTimer, QUrl
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QLocale, QMimeData, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QCloseEvent, QDesktopServices, QImage, QKeySequence, QShortcut
 from PySide6.QtMultimedia import QMediaDevices
 from PySide6.QtWidgets import (
@@ -41,6 +42,12 @@ from swl_notes.domain import dial
 from swl_notes.domain.formats import format_khz, hhmm_z, utc_now
 from swl_notes.domain.sessions import Equipment, MergeOption, SessionService, merge_sessions
 from swl_notes.domain.suggestions import Suggestions
+from swl_notes.domain import mail
+from swl_notes.domain.station_book import StationBook
+from swl_notes.domain import web_search
+from swl_notes.export.data import entry_for
+from swl_notes.export.report import report_for
+from swl_notes.export import share
 from swl_notes.paths import PERSONAL_DICT_NAME
 from swl_notes.ui import theme
 from swl_notes.ui.fields import default_languages
@@ -52,6 +59,8 @@ from swl_notes.ui.eibi import AUTO_SETTING as EIBI_AUTO
 from swl_notes.ui.eibi import EibiService, eibi_items
 from swl_notes.ui.export_dialog import ExportDialog, ExportResult, scope_for_key
 from swl_notes.ui.spell import SpellChecker
+from swl_notes.ui.station_book import StationBookWindow
+from swl_notes.ui.share_card import paint_card
 from swl_notes.ui.widgets.attachments import file_urls, has_attachable, mmss
 
 STATUS_TIMEOUT_MS = 8000
@@ -81,6 +90,9 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(self.tr("SWL Notes"))
         theme.apply_theme(store.get_setting("theme", theme.THEME_SYSTEM))
 
+        self.book = StationBook(store)
+        self.book_window: StationBookWindow | None = None
+        self._last_saved_id: int | None = None  # "just saved": the panel is already blank for the next one
         self.checker = SpellChecker(self.data_dir / PERSONAL_DICT_NAME)
         self.panel = ListeningPanel(self.checker)
         self.panel.region = store.itu_region
@@ -134,7 +146,11 @@ class MainWindow(QMainWindow):
         self.export_action = QAction(self.tr("⇪ Export…"), self)
         self.export_action.setShortcut(QKeySequence("Ctrl+Shift+E"))
         self.export_action.setToolTip(self.tr("Export the log: CSV, ADIF or Human Text (Ctrl+Shift+E)"))
-        for act in (self.settings_action, self.new_session_action, self.export_action):
+        self.station_book_action = QAction(self.tr("📖 Station Book"), self)
+        self.station_book_action.setShortcut(QKeySequence("Ctrl+Shift+B"))
+        self.station_book_action.setToolTip(self.tr("Stations' emails and addresses for reception reports "
+                                                    "(Ctrl+Shift+B)"))
+        for act in (self.settings_action, self.new_session_action, self.export_action, self.station_book_action):
             bar.addAction(act)
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -170,6 +186,10 @@ class MainWindow(QMainWindow):
         self.new_session_action.triggered.connect(self.force_new_session)
         self.settings_action.triggered.connect(self.open_settings)
         self.export_action.triggered.connect(lambda: self.open_export())
+        self.station_book_action.triggered.connect(self.open_station_book)
+        self.panel.attachments.emailStationClicked.connect(lambda: self.email_report(to_station=True))
+        self.panel.attachments.emailClicked.connect(lambda: self.email_report(to_station=False))
+        self.panel.attachments.shareClicked.connect(self.share_report)
         self.about_action.triggered.connect(self.show_about)
         self.tree.exportRequested.connect(self.open_export)
         self.panel.audioChanged.connect(self._remember_audio)
@@ -204,6 +224,7 @@ class MainWindow(QMainWindow):
         self.cat.strengthSupported.connect(lambda _s: self._update_meter())
         self.panel.saveRequested.connect(self.save)
         self.panel.discardRequested.connect(self.discard)
+        self.panel.searchRequested.connect(self.search_for_it)
         self.panel.editRequested.connect(self.edit_loaded)
         self.panel.changed.connect(self._refresh_strip)
         self.panel.autoFillDue.connect(self._auto_fill)
@@ -247,13 +268,15 @@ class MainWindow(QMainWindow):
         self._dial_band = band.code
         lo, hi = dial.dial_range(band.low_hz, band.high_hz)
         days = self.store.get_int_setting(dial.DAYS_SETTING, dial.DEFAULT_DAYS)
-        heard = self.store.heard_between(lo, hi, now - timedelta(days=days))
+        active = self.sessions.active_session(now)
+        session_id = active.id if active else None
+        heard = self.store.heard_between(lo, hi, now - timedelta(days=days), session_id)
         eibi = []
         schedule = self.eibi.schedule(now) if self.eibi is not None and band.code not in dial.NO_EIBI_BANDS else None
         if schedule is not None:
             eibi = [e for e in schedule.entries
                     if lo <= e.khz * 1000 <= hi and is_broadcast(e) and on_air(e, now)]
-        self.panel.dial.set_stations(dial.dial_stations(heard, eibi, now, days))
+        self.panel.dial.set_stations(dial.dial_stations(heard, eibi, now, days, session_id))
 
     def _dial_band_changed(self, hz: int) -> None:
         if hz > 0 and band_for(hz, self.panel.region).code != getattr(self, "_dial_band", None):
@@ -345,6 +368,7 @@ class MainWindow(QMainWindow):
         return text, status.closing_soon(now)
 
     def _refresh_strip(self) -> None:
+        self._update_email_buttons()
         panel = self.panel
         if panel.mode == NEW:
             info, closing = self._session_text()
@@ -463,6 +487,172 @@ class MainWindow(QMainWindow):
         self.panel.dirty = False
         self.enter_new()
 
+    # -- Station Book and email reports (IDEA.md §4.14) ------------------------------------
+    def open_station_book(self) -> StationBookWindow:
+        if self.book_window is None:
+            self.book_window = StationBookWindow(self.book, self)
+            self.book_window.changed.connect(self._update_email_buttons)
+        self.book_window.show()
+        self.book_window.raise_()
+        self.book_window.activateWindow()
+        return self.book_window
+
+    def email_listening_id(self) -> int | None:
+        """The listening shown (viewing / editing), or the one just saved while the panel waits for the next."""
+        if self.panel.source is not None:
+            return self.panel.source.id
+        if self._last_saved_id is not None and self.store.get_listening(self._last_saved_id) is None:
+            self._last_saved_id = None
+        return self._last_saved_id
+
+    def _update_email_buttons(self) -> None:
+        area = self.panel.attachments
+        listening_id = self.email_listening_id()
+        lst = self.store.get_listening(listening_id) if listening_id is not None else None
+        area.email_button.setEnabled(lst is not None)
+        for network, button in area.share_buttons.items():
+            button.setEnabled(lst is not None)
+            button.setToolTip(self.share_tooltip(network) if lst is not None
+                              else self.tr("Show or save a listening first."))
+        station = self.book.find(lst.station) if lst is not None else None
+        area.email_station_button.setEnabled(bool(station and station.emails))
+        if lst is None:
+            tip = self.tr("Show or save a listening first.")
+            area.email_button.setToolTip(tip)
+            area.email_station_button.setToolTip(tip)
+            return
+        what = self.tr("{station} · {khz} kHz · {time}").format(
+            station=lst.station or "—", khz=format_khz(lst.freq_hz), time=hhmm_z(lst.created_utc))
+        area.email_button.setToolTip(self.tr("New email with the report of {what} and its attachments, "
+                                             "without a recipient").format(what=what))
+        if station and station.emails:
+            area.email_station_button.setToolTip(self.tr("Email the report of {what} to {name}: {emails}").format(
+                what=what, name=station.name, emails=", ".join(station.emails)))
+        elif station:
+            area.email_station_button.setToolTip(self.tr("“{name}” has no email in the Station Book.")
+                                                 .format(name=station.name))
+        else:
+            area.email_station_button.setToolTip(self.tr("“{station}” is not in the Station Book (by name or "
+                                                         "alias).").format(station=lst.station or "—"))
+
+    def email_report(self, to_station: bool) -> str:
+        """Open a draft in the mail program. Returns how (``xdg-email`` / ``mailto``) or ``""``."""
+        if self.panel.mode == EDITING and self.panel.dirty and not self.save():
+            return ""
+        listening_id = self.email_listening_id()
+        found = entry_for(self.store, listening_id) if listening_id is not None else None
+        if found is None:
+            self.notify(self.tr("Show or save a listening first."))
+            return ""
+        entry, operator = found
+        station = self.book.find(entry.listening.station)
+        if to_station and not (station and station.emails):
+            self.notify(self.tr("No email for this station in the Station Book."))
+            return ""
+        report = report_for(entry, operator, self.data_dir,
+                            to=station.emails if to_station else [],
+                            person=station.person if to_station else "",
+                            station_name=station.name if station else "")
+        how = mail.compose(report.to, report.subject, report.body, report.files,
+                           start=self.start_detached, open_url=lambda url: QDesktopServices.openUrl(QUrl(url)))
+        if how == "mailto" and report.files:
+            self.notify(self.tr("Email opened without attachments (xdg-email not found): attach them yourself."))
+        elif how:
+            self.notify(self.tr("Email opened in your mail program."))
+        else:
+            self.notify(self.tr("Could not open the mail program."))
+        return how
+
+    def share_tooltip(self, network: str) -> str:
+        name = {share.X: "X", share.FACEBOOK: "Facebook", share.REDDIT: "Reddit", share.BLUESKY: "Bluesky",
+                share.MASTODON: "Mastodon"}[network]
+        if network == share.FACEBOOK:
+            how = self.tr("Opens Facebook; the post text and the info card are on the clipboard (Ctrl+V).")
+        else:
+            how = self.tr("Opens a new {network} post with the text; the info card is on the clipboard (Ctrl+V).") \
+                .format(network=name)
+        return how + " " + self.tr("A folder opens with the info card, the images, other files and a video "
+                                   "of the recording (a slideshow of the card and images) to drag into the post.")
+
+    def mastodon_server(self) -> str:
+        server = self.store.get_setting(share.MASTODON_SETTING, "").strip()
+        if not server:
+            server = self.ask_mastodon_server()
+            if server:
+                self.store.set_setting(share.MASTODON_SETTING, server)
+        return server
+
+    def ask_mastodon_server(self) -> str:
+        text, ok = QInputDialog.getText(self, self.tr("Mastodon server"),
+                                        self.tr("Your Mastodon server (e.g. mastodon.social, mastodon.radio):"))
+        return text.strip() if ok else ""
+
+    def share_report(self, network: str) -> share.ShareKit | None:
+        """Open the network's post with the text, the info card on the clipboard and the upload folder."""
+        if self.panel.mode == EDITING and self.panel.dirty and not self.save():
+            return None
+        listening_id = self.email_listening_id()
+        found = entry_for(self.store, listening_id) if listening_id is not None else None
+        if found is None:
+            self.notify(self.tr("Show or save a listening first."))
+            return None
+        server = ""
+        if network == share.MASTODON:
+            server = self.mastodon_server()
+            if not server:
+                return None
+        entry, operator = found
+        station = self.book.find(entry.listening.station)
+        name = station.name if station else ""
+        text = share.post_text(entry, operator, network, name)
+        url = share.share_url(network, text, share.post_title(entry, name), server)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            kit = share.prepare(entry, self.data_dir, lambda path: paint_card(path, entry, operator, name))
+        finally:
+            QApplication.restoreOverrideCursor()
+        mime = QMimeData()
+        if kit.images:
+            image = QImage(str(kit.images[0]))
+            if not image.isNull():
+                mime.setImageData(image)
+        if network == share.FACEBOOK:
+            mime.setText(text)
+        (kit.folder / "post.txt").write_text(text + "\n", encoding="utf-8")
+        QApplication.clipboard().setMimeData(mime)
+        self.open_url(QUrl(url))
+        self.open_url(QUrl.fromLocalFile(str(kit.folder)))
+        message = self.tr("Post opened in the browser: Ctrl+V pastes the info card; "
+                          "drag the rest from the folder.")
+        if kit.video_error:
+            message += " " + self.tr("No video: {error}").format(error=kit.video_error)
+        self.notify(message)
+        return kit
+
+    def open_url(self, url: QUrl) -> bool:
+        return QDesktopServices.openUrl(url)
+
+    def search_for_it(self) -> str:
+        """Search for it (IDEA.md §4.3): the browser opens a web search through ``xdg-open``."""
+        hz = self.panel.freq.frequency_hz()
+        if hz <= 0:
+            self.notify(self.tr("Tune a frequency first."))
+            return ""
+        text = web_search.search_text(hz, band_for(hz, self.panel.region), self.panel.modulation.value(),
+                                      self.panel.language.value())
+        url = web_search.search_url(text)
+        opened = shutil.which("xdg-open") is not None and self.start_detached(["xdg-open", url])
+        if not opened:
+            opened = self.open_url(QUrl(url))
+        self.notify(self.tr("Searching the web for “{text}”").format(text=text) if opened
+                    else self.tr("Could not open the browser."))
+        return url
+
+    def start_detached(self, argv: list[str]) -> bool:
+        from PySide6.QtCore import QProcess
+        ok, _pid = QProcess.startDetached(argv[0], argv[1:])
+        return ok
+
     def view_listening_force(self, listening_id: int) -> None:
         self.panel.source = None
         self.view_listening(listening_id)
@@ -557,6 +747,7 @@ class MainWindow(QMainWindow):
 
         result = self.sessions.save_new_listening(freq, self.current_equipment(), now, **values)
         self._commit_pending(result.listening_id)
+        self._last_saved_id = result.listening_id
         self.panel.dirty = False
         band = band_for(freq, self.store.itu_region).label
         message = self.tr("Saved · {khz} kHz · {band}").format(khz=format_khz(freq), band=band)

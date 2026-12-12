@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
-| **Versión del documento** | 34 (2026-12-10) |
+| **Versión del documento** | 40 (2026-12-11) |
 | **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
@@ -135,8 +135,8 @@ Principios que guían el diseño:
 | **Fila de equipo** | Desplegables de ubicación, radio, antena y entrada de audio; indicador CAT |
 | **Display de frecuencia** | LED de 7 segmentos con banda y modo (§4.5); a la derecha, ⏺ Grabar y ▶ Reproducir |
 | **Medidor S** | Barras de nivel actual y media de 60 s, con marcas de mínimo y pico (§4.6) |
-| **Datos de la escucha** | Estación; modo, idioma y SINPO; comentarios (§4.7, §4.8) |
-| **Adjuntos** | Tarjetas de grabaciones e imágenes; botones Grabar e Imagen (§4.9) |
+| **Datos de la escucha** | Estación; modo, idioma, SINPO con ⓘ, 🎙 Grabar (Ctrl+R) y 🔎 Buscarla; comentarios (§4.3, §4.7, §4.8) |
+| **Adjuntos** | Tarjetas de grabaciones e imágenes; a la derecha, 📷 Imagen (Ctrl+I) a todo el ancho, correo y compartir (§4.9, §4.14, §4.15) |
 | **Acciones** | Descartar · **Guardar (Ctrl+Enter)** |
 | **Barra de estado** | Último aviso, estado CAT y reloj UTC |
 
@@ -178,18 +178,27 @@ con la altura aproximada del LED, un dial clásico de la banda actual:
 - Escala horizontal de la banda más un 15 % a cada lado (sombreado). Marcas altas en los MHz exactos,
   medianas con frecuencia (kHz) en los 100 kHz y cortas en los 50 kHz; en bandas muy anchas o muy
   estrechas los pasos se adaptan (como mucho 40 marcas cortas, etiquetas a 48 px como mínimo).
-- Debajo, las estaciones: en verde las del registro oídas en los últimos 30 días (configurable en
-  *General → Historial del dial*) a menos de una hora de la hora actual; en ámbar las de EiBi en el
+- Debajo, las estaciones: en **verde** todas las de la sesión activa; en **cian** las de sesiones
+  anteriores oídas en los últimos 7 días (configurable en *General → Historial del dial*) a menos de
+  una hora de la hora actual, una sola marca por frecuencia y cada nombre una vez (si la sesión
+  activa ya la tiene, queda en verde); en ámbar las de EiBi en el
   aire ahora, **solo radiodifusión y solo en onda corta (1,7–30 MHz)**: nunca en LW ni MW, y sin
   utilitarias, digitales (DRM), militares, Volmet, meteo, numéricas, interferidoras, etc.
 - Los nombres se acortan si chocan: completo → abreviado (*Radio* = *R.*, *Voice of* = *Vo.*,
   *International* = *Int.*…) → abreviado en dos líneas (partido en un espacio) → siglas (*RRI*; un
-  indicativo inicial como *WRMI* se queda solo). Tres filas; las del registro eligen primero. Si no
+  indicativo inicial como *WRMI* se queda solo). Tres filas; eligen primero las de la sesión, luego
+  las del registro y por último las de EiBi. Si no
   cabe ni así, queda un punto en la escala.
 - Una sombra roja con línea fina marca la posición del receptor.
 - Clic en un nombre sintoniza esa estación; clic en la línea o en una frecuencia sintoniza allí
   (redondeado); clic en un punto abre un menú con las estaciones. El CAT sigue como al teclear.
-- Los comentarios ocupan la mitad de alto que antes; el espacio sobrante va a los adjuntos.
+- El bloque de comentarios y el de adjuntos (lista + botones a su derecha) se reparten a partes
+  iguales el alto libre; el título *Adjuntos (n)* queda fuera de ese reparto.
+
+**Buscarla.** El botón *🔎 Buscarla*, junto a Grabar, abre en el navegador (con `xdg-open`; si no
+está, el navegador del sistema) una búsqueda en Google de lo que suena: *radio station on 820 khz
+in English MW*, es decir, la frecuencia en kHz, el idioma si está puesto (sin `?`), la banda (las
+de radioaficionados con *ham*) y el modo salvo AM. La búsqueda se escribe en inglés.
 
 **Tiempo escuchado.** Junto al SINPO, *Escuchado 03:12* cuenta en vivo desde que se sintonizó la
 frecuencia. Afinar dentro de la tolerancia de estación (±5 kHz) sigue contando; alejarse más, empezar
@@ -486,7 +495,76 @@ sugiere un intervalo de consulta, con un botón *Aplicar*.
 | Ctrl+Shift+↑ / ↓ | Unir la sesión elegida en el árbol con la anterior / siguiente |
 | Ctrl+F | Buscar en el árbol |
 | Ctrl+Shift+E | Exportar… |
+| Ctrl+Shift+B | Libreta de estaciones |
 | Ctrl+, | Configuración |
+
+### 4.14 Libreta de estaciones e informe por correo
+
+**Para qué.** Tras escuchar (o al ver, guardar o editar una escucha) se envía a la estación un
+**informe de recepción** por correo, con la grabación y las imágenes adjuntas, para pedir la QSL.
+
+**Libreta de estaciones** (botón *📖 Libreta de estaciones* a la derecha de *Exportar…*, Ctrl+Shift+B):
+ventana aparte con la lista de estaciones en orden alfabético a la izquierda, los botones arriba
+(*Añadir*, *Guardar*, *Revertir*, *Eliminar*, *Unir / Alias…*, *Añadir del registro*, y una búsqueda)
+y los campos a la derecha:
+
+| Campo | Contenido |
+|---|---|
+| Estación | Nombre real, único (sin distinguir mayúsculas) |
+| Persona de contacto | Encargado de QSL, de frecuencias… |
+| Correo | Uno o varios, separados por `, `. Se avisa si alguno no parece una dirección |
+| Dirección | Dos líneas |
+| Notas | Texto libre |
+| Alias | Uno por línea: formas cortas y errores (*R. Romania Int.*, *RRI*) |
+
+- La libreta es **independiente** de los nombres escritos en las escuchas, que nunca cambia (una
+  escucha puede decir *canal 292?* por una sospecha). Una escucha encuentra su estación de la
+  libreta por nombre o alias, sin importar mayúsculas, espacios, `?` ni `{…}`.
+- **Unir / Alias** (clic derecho en la lista, o el botón): se elige la estación real; la pulsada se
+  borra y su nombre y sus alias pasan a los alias de la real, junto con los correos que la real no
+  tenga, y los datos vacíos de la real se completan (contacto, dirección, notas).
+- **Añadir del registro**: añade las estaciones de las escuchas que la libreta no conoce (sin `UNID`).
+
+**Informe por correo.** A la derecha de la lista de adjuntos:
+
+- **✉ Enviar informe a la estación**: activo si la estación de la escucha está en la libreta y tiene
+  correo. El borrador va a sus correos y saluda a la persona de contacto.
+- **✉ Enviar informe**: el mismo borrador sin destinatario.
+
+El informe es de la escucha mostrada o, en modo Nueva, de la recién guardada (si se está editando con
+cambios, primero se guarda). Va **en inglés**: asunto *Reception report: estación, kHz, fecha hora
+UTC*; cuerpo con estación, fecha, horas (inicio–fin con el tiempo escuchado), frecuencia y banda,
+modo, idioma, SINPO, nivel S (media, mínimo y pico), receptor, antena, ubicación con locator,
+comentarios, la lista de adjuntos y la petición de QSL, firmado con el nombre, indicativo y ciudad.
+
+SWL Notes **no envía nada**: abre un borrador en el programa de correo del sistema con `xdg-email`
+(xdg-utils), que entrega los adjuntos (Thunderbird, Evolution, KMail…). Sin `xdg-email` se usa un
+enlace `mailto:` con el texto y se avisa de que los adjuntos hay que añadirlos a mano.
+
+### 4.15 Compartir en redes sociales
+
+Bajo los botones de correo hay una fila **𝕏 · Facebook · Reddit · Bluesky · Mastodon**, activa con la
+misma escucha que el informe por correo. Ninguna red permite que un enlace precargue imágenes o
+archivos, así que al pulsar:
+
+1. Se abre en el navegador la publicación nueva con el **texto ya escrito**, en inglés: estación (el
+   nombre de la libreta si la encuentra), kHz y banda, fecha y hora UTC, modo, idioma, SINPO,
+   receptor y antena, ciudad, los comentarios recortados al límite de la red (X 280, Bluesky 300,
+   Mastodon 500) y `#SWL #shortwave #DX`. Reddit recibe título y el informe completo (elige la
+   comunidad, p. ej. r/shortwave, en su página). Mastodon necesita el servidor (⚙ → General; se
+   pregunta la primera vez). Facebook solo comparte enlaces web: abre facebook.com y el texto queda
+   en el portapapeles.
+2. Siempre se crea una **tarjeta** 1280×720 con estación, kHz, fecha, SINPO y el oyente; queda en
+   el portapapeles (Ctrl+V la pega en la publicación).
+3. Se abre la carpeta `share/L000123/` de la carpeta de datos con todo lo que se puede arrastrar: la
+   tarjeta, las imágenes, los otros archivos, `post.txt` y, si hay grabación, un **vídeo MP4** (las
+   redes no aceptan audio suelto): un pase de la tarjeta y luego cada imagen de la escucha, todas el
+   mismo tiempo, repartido sobre la duración de la grabación (la guardada o, si falta, la del
+   archivo). El vídeo lo hace `ffmpeg` (H.264 + AAC, 1280×720); sin `ffmpeg` se avisa y se comparte
+   lo demás. La carpeta se rehace en cada uso.
+
+Instagram no admite publicar desde un enlace y no tiene botón.
+
 
 ---
 
@@ -969,6 +1047,8 @@ listening   (id, session_id, created_utc, updated_utc?,
              sinpo?, comments,
              copied_from_id?,                                -- si se creó desde otra escucha
              listened_s?)                                    -- de sintonizar a guardar (§4.3)
+station_book  (id, name UNIQUE NOCASE, person, emails, address1, address2, notes)  -- v9, §4.14
+station_alias (id, station_id → station_book, alias)                             -- v9
 attachment  (id, listening_id, kind ['audio'|'image'], rel_path, created_utc,
              duration_s?, sample_rate?,
              label?)                                         -- nombre visible (migración v3)
@@ -1384,6 +1464,12 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 60 | Dial de banda sobre el LED: registro (30 días, ±1 h) y EiBi (solo radiodifusión en onda corta); nombres abreviados, plegados o en siglas; clic para sintonizar | §4.3 |
 | 61 | Medidor S de aguja junto a los dígitos del LED, en lugar de las barras horizontales; mín/máx y media de 60 s bajo la escala | §4.6 |
 | 62 | Conexión GQRX con su propio cliente (no hamlib), S9 calibrable en dBFS; grabación de la salida de GQRX por PipeWire | §7.2, §7.3 |
+| 63 | Libreta de estaciones (correo, contacto, dirección, notas, alias, unir) separada de los nombres de las escuchas; informe de recepción en inglés por correo con `xdg-email` y adjuntos | §4.14 |
+| 64 | Compartir en X, Facebook, Reddit, Bluesky y Mastodon: texto en el enlace, imagen en el portapapeles, carpeta con adjuntos y vídeo de la grabación (ffmpeg); sin Instagram | §4.15 |
+| 65 | 🎙 Grabar pasa a la fila del SINPO y 📷 Imagen encabeza la columna de botones de los adjuntos; comentarios y adjuntos con el mismo alto | §4.2, §4.3 |
+| 66 | Compartir siempre con la tarjeta (al portapapeles) y el vídeo como pase de la tarjeta y las imágenes, cada una el mismo tiempo | §4.15 |
+| 67 | Dial: la sesión activa en verde y las sesiones anteriores en cian (7 días por defecto, ±1 h, sin repetir) | §4.3 |
+| 68 | *Buscarla*: búsqueda en Google (vía `xdg-open`) con kHz, idioma, banda y modo (salvo AM) | §4.3 |
 
 ---
 

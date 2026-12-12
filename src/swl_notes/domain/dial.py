@@ -14,7 +14,7 @@ from swl_notes.domain.formats import format_khz
 
 MARGIN = 0.15  # the dial shows 15 % of the band's width on each side
 NEAR_MINUTES = 60  # "heard at this time": within an hour of the current time of day
-DEFAULT_DAYS = 30
+DEFAULT_DAYS = 7  # older sessions shown on the dial (⚙ → General → Band dial history)
 DAYS_SETTING = "dial_days"
 ROWS = 3  # rows of names under the scale
 NO_EIBI_BANDS = ("LW", "MW")  # EiBi is shown on shortwave only
@@ -135,6 +135,7 @@ class DialStation:
     names: list[str]
     heard: bool  # in the log (else only in EiBi)
     details: list[str] = field(default_factory=list)  # tooltip lines
+    in_session: bool = False  # logged in the active session (green); else an older one (cyan)
 
 
 def near_time_of_day(when: datetime, now: datetime, minutes: int = NEAR_MINUTES) -> bool:
@@ -144,18 +145,27 @@ def near_time_of_day(when: datetime, now: datetime, minutes: int = NEAR_MINUTES)
     return min(d, 1440 - d) <= minutes
 
 
-def dial_stations(heard: Iterable[tuple[int, str, datetime]], eibi: Iterable, now: datetime,
-                  days: int = DEFAULT_DAYS) -> list[DialStation]:
-    """Log entries (freq_hz, station, created_utc) heard in the last ``days`` around this time of
-    day, then EiBi entries (already filtered), merged by frequency (to 0.1 kHz)."""
+def dial_stations(heard: Iterable[tuple], eibi: Iterable, now: datetime, days: int = DEFAULT_DAYS,
+                  session_id: int | None = None) -> list[DialStation]:
+    """Log entries (freq_hz, station, created_utc[, session_id]) and EiBi entries (already filtered),
+    merged by frequency (to 0.1 kHz) with each name once.
+
+    The active session's entries all count (green on the dial); older sessions' only when heard in
+    the last ``days`` around this time of day (cyan). A frequency in both is the session's.
+    """
     by_hz: dict[int, DialStation] = {}
     since = now - timedelta(days=days)
-    for hz, station, when in sorted(heard, key=lambda r: r[2], reverse=True):
-        if when < since or not near_time_of_day(when, now):
+    rows = [(r[0], r[1], r[2], r[3] if len(r) > 3 else None) for r in heard]
+    # the session's first, then newest first: the names and details keep that order
+    rows.sort(key=lambda r: (session_id is None or r[3] != session_id, -r[2].timestamp()))
+    for hz, station, when, sid in rows:
+        current = session_id is not None and sid == session_id
+        if not current and (when < since or not near_time_of_day(when, now)):
             continue
         key = round(hz / 100) * 100
-        s = by_hz.setdefault(key, DialStation(hz, [], True))
+        s = by_hz.setdefault(key, DialStation(hz, [], True, in_session=current))
         s.heard = True
+        s.in_session = s.in_session or current
         if station not in s.names:
             s.names.append(station)
             s.details.append(f"{station} · {when.strftime('%d/%m %H:%M')}z")
@@ -181,15 +191,15 @@ class Placement:
 
 def layout(stations: list[DialStation], x_of: Callable[[int], float], text_width: Callable[[str], float],
            total_width: float, rows: int = ROWS, gap: float = 6.0) -> list[Placement]:
-    """Greedy: logged stations first, then by frequency; each name tries its forms from the
-    longest, on the first row(s) where it fits."""
+    """Greedy: the session's stations first, then older logged ones, then EiBi, each by frequency;
+    each name tries its forms from the longest, on the first row(s) where it fits."""
     used: list[list[tuple[float, float]]] = [[] for _ in range(rows)]
 
     def free(r: int, x0: float, x1: float) -> bool:
         return all(x1 + gap <= a or x0 >= b + gap for a, b in used[r])
 
     out = []
-    for s in sorted(stations, key=lambda s: (not s.heard, s.hz)):
+    for s in sorted(stations, key=lambda s: (not s.in_session, not s.heard, s.hz)):
         placed = Placement(s, [], -1)
         for lines in name_forms(s.names[0]):
             w = max(text_width(t) for t in lines)

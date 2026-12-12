@@ -37,7 +37,9 @@ Depends:
  qt6-translations-l10n,
 Recommends:
  qt6-svg-plugins,
+ xdg-utils,
 Suggests:
+ ffmpeg,
  gqrx-sdr,
  pipewire-bin,
 Description: shortwave listening (SWL) logbook

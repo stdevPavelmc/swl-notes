@@ -68,6 +68,28 @@ def test_stations_heard_at_this_time():
     assert stations[0].details[0].startswith("Radio Marti · 10/12 01:00z")
 
 
+def test_session_stations_green_and_older_ones_deduplicated():
+    heard = [
+        (1_180_000, "Radio Marti", NOW - timedelta(minutes=20), 9),  # this session
+        (1_180_000, "Radio Marti", NOW - timedelta(days=1), 8),  # also before: one mark, the session's
+        (1_140_000, "Radio Rebelde", NOW - timedelta(days=2, minutes=10), 7),
+        (1_140_000, "Radio Rebelde", NOW - timedelta(days=3), 6),  # the same station again: one name
+        (1_140_000, "Radio Rebelde", NOW - timedelta(days=5, hours=3), 5),  # another time of day
+        (600_000, "Radio Reloj", NOW - timedelta(hours=3), 9),  # the session's, at any time
+        (800_000, "Trans World Radio", NOW - timedelta(days=8), 4),  # older than the week
+    ]
+    stations = dial.dial_stations(heard, [], NOW, session_id=9)  # the default: one week
+    assert [(s.hz, s.names, s.in_session) for s in stations] == [
+        (600_000, ["Radio Reloj"], True), (1_140_000, ["Radio Rebelde"], False),
+        (1_180_000, ["Radio Marti"], True)]
+    assert len(stations[1].details) == 1  # deduplicated
+    assert dial.DEFAULT_DAYS == 7
+    # no active session: nothing is green
+    assert not any(s.in_session for s in dial.dial_stations(heard, [], NOW))
+    placed = dial.layout(stations, lambda hz: hz / 2_000, lambda t: 6.0 * len(t), 900)
+    assert [p.station.in_session for p in placed] == [True, True, False]  # the session's are placed first
+
+
 def test_layout_never_overlaps_and_logged_stations_go_first():
     stations = [dial.DialStation(9_400_000 + i * 5_000, [f"Radio Station Number {i}"], i == 7) for i in range(30)]
 
@@ -139,11 +161,16 @@ def test_window_dial(qapp, tmp_path):
         clock["t"] = NOW
         w.tune_from_dial(1_140_000)
         assert w.panel.freq.frequency_hz() == 1_140_000
-        assert [s.names for s in w.panel.dial.stations] == [["Radio Marti"]]
+        w.refresh_dial()  # the minute tick does it in the app: yesterday's session is no longer active
+        assert [(s.names, s.in_session) for s in w.panel.dial.stations] == [(["Radio Marti"], False)]  # cyan
         assert w.panel.dial.tuned_hz == 1_140_000 and w.panel.dial.band[0] <= 1_140_000
+        w.panel.station.set_value("Radio Rebelde")
+        assert w.save()  # a new session today: its station is green, yesterday's stays cyan
+        assert [(s.names, s.in_session) for s in w.panel.dial.stations] == [
+            (["Radio Rebelde"], True), (["Radio Marti"], False)]
         store.set_setting(dial.DAYS_SETTING, "0")
         w.refresh_dial()
-        assert w.panel.dial.stations == []
+        assert [s.names for s in w.panel.dial.stations] == [["Radio Rebelde"]]  # the session's always show
     finally:
         w.panel.dirty = False
         w.shutdown()

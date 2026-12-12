@@ -58,7 +58,7 @@ install:
 	@if [ ! -f "$(DEB)" ]; then \
 		echo "$(DEB) not found: run 'make' (without sudo) first." >&2; exit 1; \
 	fi
-	apt-get install -y "./$(DEB)"
+	apt-get install -y --reinstall "./$(DEB)"
 
 uninstall:
 	apt-get remove -y swl-notes

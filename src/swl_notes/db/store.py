@@ -404,13 +404,16 @@ class Store:
         self.conn.execute("UPDATE attachment SET rel_path = ? WHERE id = ?", (rel_path, attachment_id))
         self.conn.commit()
 
-    def heard_between(self, low_hz: int, high_hz: int, since: datetime) -> list[tuple[int, str, datetime]]:
-        """(freq_hz, station, created_utc) of listenings in a frequency range since a moment."""
+    def heard_between(self, low_hz: int, high_hz: int, since: datetime,
+                      session_id: int | None = None) -> list[tuple[int, str, datetime, int]]:
+        """(freq_hz, station, created_utc, session_id) of listenings in a frequency range since a
+        moment, and all of ``session_id``'s in that range."""
         rows = self.conn.execute(
-            "SELECT freq_hz, station, created_utc FROM listening WHERE freq_hz BETWEEN ? AND ? AND created_utc >= ?",
-            (low_hz, high_hz, to_db(since)),
+            "SELECT freq_hz, station, created_utc, session_id FROM listening WHERE freq_hz BETWEEN ? AND ? "
+            "AND (created_utc >= ? OR session_id IS ?)",
+            (low_hz, high_hz, to_db(since), session_id),
         ).fetchall()
-        return [(r[0], r[1], from_db(r[2])) for r in rows]
+        return [(r[0], r[1], from_db(r[2]), r[3]) for r in rows]
 
     def old_recordings(self) -> list[Attachment]:
         """Audio attachments still named the old way (``…/L000123_rec1.flac``), oldest first."""

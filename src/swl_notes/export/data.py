@@ -118,3 +118,21 @@ def collect(store: Store, scope: Scope) -> ExportData:
                              radios.get(lst.radio_id), antennas.get(lst.antenna_id), store.attachments(lst.id)))
     op = store.get_operator()
     return ExportData(entries, Operator(op["first_name"], op["last_name"], op["callsign"]))
+
+
+def entry_for(store: Store, listening_id: int) -> tuple[Entry, Operator] | None:
+    """One listening with everything a report needs (the email report, IDEA.md §4.14)."""
+    lst = store.get_listening(listening_id)
+    if lst is None:
+        return None
+    session = store.get_session(lst.session_id)
+    if session is None:
+        return None
+    band = band_by_code(lst.band, store.itu_region)
+    loc_row = store.get_item("location", session.location_id) if session.location_id else None
+    location = Location(loc_row["name"], loc_row["country"], loc_row["province"], loc_row["city"],
+                        loc_row["grid_locator"] or "") if loc_row else None
+    entry = Entry(lst, session, band.label, band.service, location, store.names("radio").get(lst.radio_id),
+                  store.names("antenna").get(lst.antenna_id), store.attachments(lst.id))
+    op = store.get_operator()
+    return entry, Operator(op["first_name"], op["last_name"], op["callsign"])

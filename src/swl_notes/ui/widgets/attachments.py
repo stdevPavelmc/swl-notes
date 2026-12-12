@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -221,6 +222,9 @@ class AttachmentsArea(QFrame):
 
     recordClicked = Signal()
     imageClicked = Signal()
+    emailStationClicked = Signal()  # IDEA.md §4.14
+    emailClicked = Signal()
+    shareClicked = Signal(str)  # network (IDEA.md §4.15)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -232,21 +236,41 @@ class AttachmentsArea(QFrame):
         self.image_button = QPushButton(self.tr("📷 Image  Ctrl+I"))
         self.record_button.clicked.connect(self.recordClicked)
         self.image_button.clicked.connect(self.imageClicked)
-        header = QHBoxLayout()
-        header.addWidget(self.title)
-        header.addStretch(1)
-        header.addWidget(self.record_button)
-        header.addWidget(self.image_button)
+        # The panel places the title above this area and the record button after the SINPO (IDEA.md §4.3),
+        # so the list + side buttons match the comments block in height; Image heads the side column.
         self.list = AttachmentsList()
         self.hint = QLabel(self.tr("Double click: open · Del: delete\n"
                                    "Drag, paste (Ctrl+V) or right click to add\nscreen captures and files"))
         self.hint.setEnabled(False)
+        # Email the report (IDEA.md §4.14): to the station from the Station Book, or with no recipient.
+        self.email_station_button = QPushButton(self.tr("✉ Email Report to Station"))
+        self.email_button = QPushButton(self.tr("✉ Email Report"))
+        self.email_station_button.clicked.connect(self.emailStationClicked)
+        self.email_button.clicked.connect(self.emailClicked)
+        side = QVBoxLayout()
+        side.addWidget(self.image_button)
+        side.addWidget(self.email_station_button)
+        side.addWidget(self.email_button)
+        # Share on social networks: the post opens with the text; images and a video are ready to add.
+        self.share_buttons: dict[str, QPushButton] = {}
+        share_row = QHBoxLayout()
+        share_row.setSpacing(2)
+        for network, label in (("x", "𝕏"), ("facebook", "Facebook"), ("reddit", "Reddit"),
+                               ("bluesky", "Bluesky"), ("mastodon", "Mastodon")):
+            button = QPushButton(label)
+            button.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+            button.setStyleSheet("padding: 2px 6px;")
+            button.clicked.connect(lambda _=False, n=network: self.shareClicked.emit(n))
+            self.share_buttons[network] = button
+            share_row.addWidget(button)
+        side.addLayout(share_row)
+        side.addStretch(1)
+        side.addWidget(self.hint)
         body = QHBoxLayout()
         body.addWidget(self.list, 1)
-        body.addWidget(self.hint)
+        body.addLayout(side)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(header)
         layout.addLayout(body, 1)
         self.set_entries([])
 

@@ -20,6 +20,12 @@ other file. Interface in English and Spanish.
 - **CAT through hamlib** (`rigctld`): frequency, mode and live S-meter, using a `rigctld` you
   already run or one SWL Notes starts for you (⚙ → Radios). Receive only: SWL Notes never sends
   PTT or any transmit command.
+- **Station Book** (📖): stations' emails, contact person, postal address, notes and aliases
+  (short forms and typos, merged with right click → *Merge / Alias*). **✉ Email Report to Station**
+  opens a reception report in English in your mail program, with the recording and images attached.
+- **Share** on X, Facebook, Reddit, Bluesky or Mastodon: the post opens with the text, an info card
+  is on the clipboard and a folder holds the card, the images and a video of the recording
+  (ffmpeg) showing the card and each image in turn.
 - **GQRX** (Linux SDR) through its own remote control (Tools → Remote control, port 7356): GQRX is
   not hamlib, so SWL Notes speaks its protocol, with an "S9 = … dBFS" calibration for the S-meter.
 - **Recordings** in FLAC from any audio input, or only GQRX's output through PipeWire (optional normalization to −1 dBFS), plus images and

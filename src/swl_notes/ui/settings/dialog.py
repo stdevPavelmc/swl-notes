@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMessageBox,
@@ -35,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from swl_notes.audio import pipewire
 from swl_notes.domain.dial import DAYS_SETTING as DIAL_DAYS
+from swl_notes.export.share import MASTODON_SETTING
 from swl_notes.domain.dial import DEFAULT_DAYS as DIAL_DEFAULT_DAYS
 from swl_notes.audio.recorder import plan_capture
 from swl_notes.db import Store
@@ -422,7 +424,11 @@ class GeneralTab(QWidget):
         self.dial_days.setRange(1, 365)
         self.dial_days.setSuffix(self.tr(" days"))
         self.dial_days.setToolTip(self.tr(
-            "The band dial shows the stations you logged in these last days within an hour of the current time."))
+            "The band dial shows in cyan the stations of older sessions logged in these last days within an "
+            "hour of the current time; the active session's stations are green."))
+        self.mastodon = QLineEdit()
+        self.mastodon.setPlaceholderText("mastodon.social")
+        self.mastodon.setToolTip(self.tr("Server of your Mastodon account, for the Mastodon share button."))
         self.languages = QPlainTextEdit()
         self.languages.setPlaceholderText(self.tr("One per line"))
         self.languages.setMaximumHeight(160)
@@ -444,6 +450,7 @@ class GeneralTab(QWidget):
         form.addRow(self.tr("Maximum pause within a session"), self.gap)
         form.addRow(self.tr("Band dial history"), self.dial_days)
         form.addRow(self.tr("Suggested languages"), self.languages)
+        form.addRow(self.tr("Mastodon server"), self.mastodon)
         form.addRow(self.tr("Data folder"), folder)
         form.addRow("", folder_note)
         form.addRow("", self.backup)
@@ -499,6 +506,7 @@ class GeneralTab(QWidget):
         self.tolerance.setValue(store.get_int_setting("station_tolerance_khz", 5))
         self.gap.setValue(store.get_int_setting("session_gap_minutes", 30))
         self.dial_days.setValue(store.get_int_setting(DIAL_DAYS, DIAL_DEFAULT_DAYS))
+        self.mastodon.setText(store.get_setting(MASTODON_SETTING, ""))
         self.languages.setPlainText("\n".join(suggested_languages(store, self.default_languages)))
 
     def save(self, store: Store) -> None:
@@ -507,6 +515,7 @@ class GeneralTab(QWidget):
         store.set_setting("station_tolerance_khz", str(self.tolerance.value()))
         store.set_setting("session_gap_minutes", str(self.gap.value()))
         store.set_setting(DIAL_DAYS, str(self.dial_days.value()))
+        store.set_setting(MASTODON_SETTING, self.mastodon.text().strip())
         lines = [ln.strip() for ln in self.languages.toPlainText().splitlines() if ln.strip()]
         lines = list(dict.fromkeys(lines))
         if tuple(lines) == tuple(self.default_languages):

@@ -18,7 +18,8 @@ BACKGROUND = QColor("#0b0f0c")
 OUTSIDE = QColor("#151a16")  # the 15 % on each side of the band
 SCALE = QColor("#e9dcb8")
 SCALE_DIM = QColor("#8f876f")
-HEARD = QColor("#3dff5a")  # the LED's green
+HEARD = QColor("#3dff5a")  # the LED's green: logged in the active session
+PAST = QColor("#5ad7ff")  # cyan: logged in an older session (IDEA.md §4.3)
 EIBI = QColor("#d9a441")
 POINTER = QColor("#ff4a3d")
 SIDE = 10  # px left and right of the scale
@@ -193,7 +194,7 @@ class BandDial(QWidget):
         for pl in self.placements:
             s = pl.station
             x = self.x_of(s.hz)
-            color = HEARD if s.heard else EIBI
+            color = (HEARD if s.in_session else PAST) if s.heard else EIBI
             hovered = s is self.hover
             if pl.row < 0:
                 p.setPen(Qt.PenStyle.NoPen)
