@@ -361,9 +361,8 @@ def test_equipment_is_remembered(env):
 # -- spelling and theme ---------------------------------------------------------------
 def test_spell_checker_two_languages_and_personal_words(tmp_path):
     checker = SpellChecker(tmp_path / "dictionary.txt")
-    if not checker.available:
-        pytest.skip("no enchant dictionaries installed")
-    assert any(lang.startswith("es") for lang in checker.languages)
+    if not checker.available or not any(lang.startswith("es") for lang in checker.languages):
+        pytest.skip("no Spanish dictionary installed (Windows: docs/windows-roadmap.md, M3)")
     assert any(lang.startswith("en") for lang in checker.languages)
     for word in ("fading", "portadora", "noticiero", "signal", "UNID", "QSB", "S9"):
         assert checker.check(word), word
@@ -374,8 +373,8 @@ def test_spell_checker_two_languages_and_personal_words(tmp_path):
 
 def test_comments_misspellings(env):
     window, _, _ = env
-    if not window.checker.available:
-        pytest.skip("no enchant dictionaries installed")
+    if not window.checker.available or not any(lang.startswith("es") for lang in window.checker.languages):
+        pytest.skip("no Spanish dictionary installed (Windows: docs/windows-roadmap.md, M3)")
     window.panel.comments.setPlainText("Buena señal, good signal, xqzzt")
     assert window.panel.comments.misspelled_words() == ["xqzzt"]
 

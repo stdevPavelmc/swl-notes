@@ -50,8 +50,9 @@ jobs:
         shell: bash
         run: |
           python windows/fetch_deps.py --out build/windows/deps --cache build/windows/cache
-          echo "$PWD/build/windows/deps/hamlib/bin" >> "$GITHUB_PATH"
-          echo "$PWD/build/windows/deps/ffmpeg/bin" >> "$GITHUB_PATH"
+          # Windows paths (C:\…): bash's /d/a/… form is not understood by Python's shutil.which
+          cygpath -w "$PWD/build/windows/deps/hamlib/bin" >> "$GITHUB_PATH"
+          cygpath -w "$PWD/build/windows/deps/ffmpeg/bin" >> "$GITHUB_PATH"
       - name: Translations
         shell: bash
         run: |

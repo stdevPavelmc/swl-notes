@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 2: bands, formats, data folder, database, sessions, suggestions and deletion."""
 
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -147,6 +148,7 @@ def test_time_formats():
 # -- data folder --------------------------------------------------------------------
 def test_resolve_data_dir(monkeypatch, tmp_path):
     monkeypatch.delenv("SWL_NOTES_DIR", raising=False)
+    monkeypatch.setattr("swl_notes.system.IS_WINDOWS", False)  # the Windows default: test_system.py
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     assert resolve_data_dir() == tmp_path / "xdg" / "swl-notes"
     monkeypatch.setenv("SWL_NOTES_DIR", str(tmp_path / "usb"))
@@ -471,6 +473,7 @@ def test_missing_files_are_ignored(media_log, store, tmp_path):
     assert trashed == []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="freedesktop trash; Windows uses the Recycle Bin")
 def test_qt_trash_moves_file(tmp_path, monkeypatch):
     """The real Qt trash, against a temporary XDG data home."""
     pytest.importorskip("PySide6.QtCore")

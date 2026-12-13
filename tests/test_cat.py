@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """CAT client tests against hamlib's dummy rig (model 1), launched as a managed rigctld."""
 
+import os
 import shutil
 import time
 
@@ -19,6 +20,8 @@ from swl_notes.cat import (
 from swl_notes.cat.managed import rigctld_command
 
 needs_rigctld = pytest.mark.skipif(shutil.which("rigctld") is None, reason="rigctld not installed")
+# the simulated FT-991A is a Unix pseudo-terminal (on Windows: com0com, docs/windows-roadmap.md)
+needs_pty = pytest.mark.skipif(not hasattr(os, "openpty"), reason="needs a Unix pseudo-terminal")
 
 
 @pytest.fixture
@@ -127,6 +130,7 @@ def test_s_units_scale():
 
 
 @needs_rigctld
+@needs_pty
 def test_managed_rigctld_with_simulated_ft991a():
     """Managed backend end to end: rigctld model 1035 (FT-991) on a pty driven by an emulator."""
     from fake_ft991 import FakeFT991

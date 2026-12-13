@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 5: live CAT link (worker thread, polling, sending, reconnection) and the hamlib catalogue."""
 
+import os
 import shutil
+import sys
 import time
 
 import pytest
@@ -13,6 +15,8 @@ from swl_notes.cat.hamlib_models import parse_rigctl_list, serial_ports
 from swl_notes.cat.managed import free_tcp_port
 
 needs_rigctld = pytest.mark.skipif(shutil.which("rigctld") is None, reason="rigctld not installed")
+# the simulated FT-991A is a Unix pseudo-terminal (on Windows: com0com, docs/windows-roadmap.md)
+needs_pty = pytest.mark.skipif(not hasattr(os, "openpty"), reason="needs a Unix pseudo-terminal")
 
 RIGCTL_SAMPLE = """\
  Rig #  Mfg                    Model                   Version         Status      Macro
@@ -33,6 +37,7 @@ def test_parse_rigctl_list():
     assert parse_rigctl_list("garbage") == []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="/dev names and symlinks; Windows lists COM ports")
 def test_serial_ports_prefers_stable_names(tmp_path):
     (tmp_path / "ttyUSB0").touch()
     (tmp_path / "ttyUSB1").touch()
@@ -81,6 +86,7 @@ def controller(qapp):
 
 
 @needs_rigctld
+@needs_pty
 def test_managed_link_with_simulated_ft991a(controller):
     from fake_ft991 import FakeFT991
 

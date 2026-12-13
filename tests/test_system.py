@@ -59,7 +59,9 @@ def test_run_hides_console_and_decodes_utf8(monkeypatch):
 
 
 def test_run_really_runs():
-    done = system.run([sys.executable, "-c", "print('ñandú')"], capture_output=True, text=True)
+    # the child prints UTF-8 (as hamlib and ffmpeg do); the console code page must not matter
+    done = system.run([sys.executable, "-c", "print('ñandú')"], capture_output=True, text=True,
+                      env=dict(os.environ, PYTHONIOENCODING="utf-8"))
     assert done.returncode == 0 and done.stdout.strip() == "ñandú"
 
 
