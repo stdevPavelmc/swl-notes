@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Phase 5: settings dialog, first-run wizard, interface language and CAT in the main window."""
 
+import os
 import shutil
 import time
 from datetime import UTC, datetime
@@ -19,7 +20,10 @@ from swl_notes.ui.settings.dialog import SettingsDialog, suggested_languages
 from swl_notes.ui.settings.forms import LocationForm, RadioForm, suggest_poll_ms
 from swl_notes.ui.settings.wizard import FIRST_RUN_SETTING, FirstRunWizard, needs_first_run
 
-needs_rigctld = pytest.mark.skipif(shutil.which("rigctld") is None, reason="rigctld not installed")
+# every rigctld test here talks to the simulated FT-991A, a Unix pseudo-terminal (Windows: com0com,
+# docs/windows-roadmap.md)
+needs_rigctld = pytest.mark.skipif(shutil.which("rigctld") is None or not hasattr(os, "openpty"),
+                                   reason="needs rigctld and a Unix pseudo-terminal (simulated FT-991A)")
 
 
 @pytest.fixture
