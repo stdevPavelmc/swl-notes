@@ -10,12 +10,20 @@ mkdir -p "$WORK/swl-notes"
 tar --exclude=./dist --exclude=./.git --exclude='*/__pycache__' -cf - . | tar -xf - -C "$WORK/swl-notes"
 
 cd "$WORK/swl-notes"
-# CI development builds: DEB_VERSION=1.1.0~dev42+gabc1234 gives the package that version (only in
-# this copy of the tree; debian/changelog in the repository is not touched).
-if [ -n "${DEB_VERSION:-}" ]; then
-    DEBFULLNAME="Pavel Milanes" DEBEMAIL="pavelmc@gmail.com" dch -b --newversion "$DEB_VERSION" \
-        --distribution resolute --force-distribution "Development build ${DEB_VERSION}."
+# The version is written only in src/swl_notes/__init__.py: fill it in the man page and the
+# metainfo, and give debian/changelog an entry for it if it has none (only in this copy of the
+# tree; the repository is not touched). CI development builds pass
+# DEB_VERSION=<version>~dev42+gabc1234 to give the package that version.
+VERSION=$(python3 docker/stamp_version.py "${DEB_VERSION:-}")
+if [ "$(dpkg-parsechangelog -S Version)" != "$VERSION" ]; then
+    case "$VERSION" in
+        *~dev*) message="Development build ${VERSION}." ;;
+        *) message="New upstream release ${VERSION}; see /usr/share/doc/swl-notes/changelog.gz." ;;
+    esac
+    DEBFULLNAME="Pavel Milanes" DEBEMAIL="pavelmc@gmail.com" dch -b --newversion "$VERSION" \
+        --distribution resolute --force-distribution "$message"
 fi
+echo "== swl-notes $VERSION"
 dpkg-buildpackage --build=binary --no-sign
 
 cd "$WORK"

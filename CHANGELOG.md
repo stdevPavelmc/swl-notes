@@ -9,11 +9,20 @@ fixes.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-12
+
 ### Added
 
 - Settings → Listener → **Physical QSL Address** (4 lines): the email reception reports add it
   after the QSL request, as the postal address for a paper QSL card.
 - About (F1) links to the user guide on the project wiki.
+
+### Changed
+
+- The version is written only in `src/swl_notes/__init__.py`; the build fills it in the man page,
+  the AppStream metainfo and `debian/changelog`.
+- Versioning rule: every commit bumps the version (PATCH for fixes and tweaks, MINOR for features,
+  MAJOR for breaking changes); the draft release lists every version since the previous release.
 
 ### Database
 
@@ -42,6 +51,7 @@ fixes.
   packages and a draft release on `main`.
 
 ### Changed
+
 
 - Needle S-meter on the LED panel instead of the bar meter.
 - Listening form: Record and Search for it after the SINPO, Image at the top of the

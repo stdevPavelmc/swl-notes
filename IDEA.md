@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
-| **Versión del documento** | 43 (2026-12-12) |
+| **Versión del documento** | 44 (2026-12-12) |
 | **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
@@ -1148,10 +1148,19 @@ encuentran igual con la app instalada que con `make run`.
 
 ### 9.6 Versiones, autores y publicación en GitHub
 
-- **Versiones semánticas** `MAYOR.MENOR.REVISIÓN` (1.1.0): mayor si se rompe la carpeta de datos o
-  la forma de trabajar, menor por funciones nuevas, revisión por correcciones. La versión está en
-  `__init__.py`, `debian/changelog`, `CHANGELOG.md`, la metainfo y la página de manual;
-  `tests/test_version.py` comprueba que coincidan.
+- **Versiones semánticas** `MAYOR.MENOR.REVISIÓN`, que **cada commit sube** en el mismo commit:
+  revisión (1.0.0 → 1.0.1) por una corrección, un ajuste de CI o un retoque de una función ya
+  hecha; menor (1.0.0 → 1.1.0) por una función nueva; mayor (1.6.67 → 2.0.0) por un cambio que
+  rompe: una plataforma nueva (Windows, macOS, Android…) o una carpeta de datos o forma de trabajar
+  incompatible. Un solo salto por commit (manda el mayor); los commits solo de documentos fuera del
+  paquete (IDEA.md, AGENTS.md, wiki) no suben. Cada salto añade su sección
+  `## [x.y.z] - fecha` en `CHANGELOG.md`, y el borrador de release reúne todas las secciones desde
+  la release anterior. La versión se escribe
+  **en un solo lugar**, `__version__` en `src/swl_notes/__init__.py`; todo lo demás la lee de ahí
+  (código, `pyproject.toml`, `Makefile`, GitHub Actions). Al construir el paquete,
+  `docker/stamp_version.py` la pone en la página de manual (y la fecha, de la sección de
+  `CHANGELOG.md`), añade el `<release>` a la metainfo si falta, y `build-deb.sh` añade la entrada de
+  `debian/changelog`, solo en la copia de construcción. `tests/test_version.py` lo comprueba.
 - **`CHANGELOG.md`** en formato *Keep a Changelog*: cada cambio visible entra en *Unreleased* en el
   mismo commit.
 - **Autores**: idea y realización inicial de **Pavel Milanes, CO7WT** &lt;pavelmc@gmail.com&gt;, en
@@ -1502,6 +1511,8 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 68 | *Buscarla*: búsqueda en Google (vía `xdg-open`) con kHz, idioma, banda, modo (salvo AM), día o noche en la ubicación y su ciudad y país | §4.3 |
 | 69 | Versiones semánticas, `CHANGELOG.md`, `AUTHORS.md`, ramas `develop`/`main`, GitHub Actions (desarrollo y borrador de release amd64 + arm64) y wiki | §9.6 |
 | 70 | Dirección postal para QSL en papel (4 líneas) en *Radioescucha*, incluida en los informes por correo | §4.10, §4.14 |
+| 71 | La versión se escribe solo en `__init__.py`; la construcción la pone en la página de manual, la metainfo y `debian/changelog` | §9.6 |
+| 72 | Cada commit sube la versión: revisión por correcciones y ajustes, menor por funciones, mayor por cambios que rompen (plataformas nuevas) | §9.6 |
 
 ---
 

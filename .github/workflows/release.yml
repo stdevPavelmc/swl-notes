@@ -27,9 +27,7 @@ jobs:
         name: Version and consistency
         run: |
           version=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' src/swl_notes/__init__.py)
-          deb=$(sed -n '1s/^swl-notes (\([^)]*\)).*/\1/p' debian/changelog)
-          echo "version=$version (debian/changelog: $deb)"
-          [ "$version" = "$deb" ] || { echo "::error::__version__ $version != debian/changelog $deb"; exit 1; }
+          echo "version=$version"
           grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no [$version] section"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -77,9 +75,13 @@ jobs:
           # the previous release: the newest v* tag that is not this version
           previous=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$tag" | head -n 1 || true)
           {
-            awk -v v="$VERSION" '
-              $0 ~ "^## \\[" v "\\]" { on = 1; next }
-              on && /^## \[/ { exit }
+            # the CHANGELOG sections of this version and every one since the previous release
+            # (each commit bumps the version, see AGENTS.md)
+            awk -v v="$VERSION" -v p="${previous#v}" '
+              index($0, "## [" v "]") == 1 { on = 1 }
+              on && p != "" && index($0, "## [" p "]") == 1 { exit }
+              on && p == "" && seen && /^## \[/ { exit }
+              on && /^## \[/ { seen = 1 }
               on && /^\[[^]]+\]: / { exit }
               on { print }' CHANGELOG.md
             echo

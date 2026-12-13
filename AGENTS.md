@@ -15,23 +15,43 @@ every change.
   (`.github/workflows/release.yml`). A maintainer reviews and publishes it.
 - Never push to `main` directly, and never publish a release, without the maintainer asking.
 
-## Versions: `MAJOR.MINOR.PATCH`
+## Versions: `MAJOR.MINOR.PATCH`, bumped in every commit
 
-[Semantic Versioning](https://semver.org): MAJOR when the data folder or the way of working
-breaks, MINOR for new features, PATCH for fixes. The version lives in four places, and
-`tests/test_version.py` checks that they agree:
+[Semantic Versioning](https://semver.org). Every commit that changes the program or its build
+bumps the version **in that same commit**:
 
-1. `src/swl_notes/__init__.py` (`__version__`)
-2. `debian/changelog` (a new entry on top)
-3. `CHANGELOG.md` (the `## [x.y.z] - date` section, plus the compare link at the bottom)
-4. `data/io.github.stdevPavelmc.swl-notes.metainfo.xml` (`<release>`) and the man page header
-   `data/swl-notes.1`
+| Change | Bump | Example |
+|---|---|---|
+| A fix, a CI or build tweak, or a tweak to a feature already committed | PATCH | 1.0.0 → 1.0.1 |
+| A new feature (in the commit that adds it) | MINOR, PATCH back to 0 | 1.0.0 → 1.1.0 |
+| A breaking change: a new platform (Windows, macOS, Android…), or a data folder or way of working that no longer works as before | MAJOR, the rest back to 0 | 1.6.67 → 2.0.0 |
+
+One bump per commit: when a commit mixes changes, the biggest one decides. Commits that only touch
+documents outside the package (IDEA.md, AGENTS.md, the wiki) do not bump.
+
+The version is written in **one place only**: `__version__` in `src/swl_notes/__init__.py`.
+Everything else reads it:
+
+- the code (`--version`, About, exports) and `pyproject.toml` (`version = { attr = … }`);
+- the `Makefile` (the `.deb` name) and both GitHub workflows;
+- the package build: `docker/stamp_version.py` fills `@VERSION@`/`@DATE@` in the man page
+  `data/swl-notes.1`, adds a `<release>` to the metainfo if it has none, and `build-deb.sh` adds
+  a `debian/changelog` entry for the version when the top one differs (only in the build copy).
+
+So a bump is two edits in the same commit: `__version__`, and a new
+`## [x.y.z] - YYYY-MM-DD` section in `CHANGELOG.md` (see below). `tests/test_version.py` checks
+that they agree. The README and the wiki never name a version.
+
+Merging `develop` into `main` publishes the newest version: the draft release `v<version>`
+collects the CHANGELOG sections of every version since the previous release.
 
 ## Changelog
 
-[`CHANGELOG.md`](CHANGELOG.md) follows [Keep a Changelog](https://keepachangelog.com): every
-user-visible change goes under `## [Unreleased]` (Added, Changed, Fixed, Removed, Database) in the
-same commit. At release time that section becomes the new version.
+[`CHANGELOG.md`](CHANGELOG.md) follows [Keep a Changelog](https://keepachangelog.com). Each bumping
+commit adds its section on top, right below the (normally empty) `## [Unreleased]` heading:
+`## [x.y.z] - YYYY-MM-DD` with Added, Changed, Fixed, Removed or Database. Its date is used by the
+man page and the metainfo. When a version is released on `main`, add its compare link at the
+bottom (`[x.y.z]: …/compare/v<previous>...vx.y.z`) and move the `[Unreleased]` link to it.
 
 ## Authors and contributors
 

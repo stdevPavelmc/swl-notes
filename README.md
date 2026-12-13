@@ -40,7 +40,7 @@ Download `swl-notes_<version>_all.deb` from the
 [releases](https://github.com/stdevPavelmc/swl-notes/releases), then:
 
 ```bash
-sudo apt install ./swl-notes_1.1.0_all.deb
+sudo apt install ./swl-notes_*_all.deb
 ```
 
 One package for amd64 and arm64. hamlib's `rigctld` comes with it, as a dependency. The user guide

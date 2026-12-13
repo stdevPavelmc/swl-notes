@@ -2,13 +2,14 @@
 # SWL Notes — build, test and install.
 #
 #   make                build dist/swl-notes_<version>_all.deb inside Docker
-#                       (DEB_VERSION=1.1.0~dev1 make: a development package with that version)
+#                       (DEB_VERSION=<version>~dev1 make: a development package with that version)
+#                       The version is written only in src/swl_notes/__init__.py.
 #   sudo make install   install that .deb with apt
 #
 # See README.md for the other targets.
 
 IMAGE    := swl-notes-build:26.04
-VERSION  := $(shell awk 'NR==1 { gsub(/[()]/, "", $$2); print $$2 }' debian/changelog)
+VERSION  := $(shell sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' src/swl_notes/__init__.py)
 DEB      := dist/swl-notes_$(VERSION)_all.deb
 LRELEASE := /usr/lib/qt6/bin/lrelease
 TS_FILES := $(wildcard translations/*.ts)
