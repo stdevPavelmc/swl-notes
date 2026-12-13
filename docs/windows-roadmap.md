@@ -19,6 +19,11 @@ CI are in place (see **Done so far** below), not yet run on GitHub.
 | CI: tests on Windows (non-blocking until M2), build, install/self-test/update/uninstall/portable on Windows Server 2022 and 2025 | `.github/workflows/windows.yml` |
 | Release: the draft release gets the setup `.exe` and the portable `.zip` next to the `.deb` | `.github/workflows/release.yml` |
 | Linux tests for all of it (no network) | `tests/test_system.py`, `tests/test_windows_build.py` |
+| COM ports from the registry, `\\.\COM10`+ for hamlib | `cat/hamlib_models.py`, `cat/managed.py` |
+| Locked files retried on Windows (replace, delete, folders) | `system.py`, attachments, FLAC, backup, bundle, EiBi, share |
+| Email drafts with attachments through Simple MAPI (Outlook, Thunderbird…), `mailto:` fallback | `domain/mapi.py`, `domain/mail.py` |
+| Spanish spelling dictionary (RLA-ES 2.9) bundled; the self-test requires Spanish and English | `windows/deps.json`, `selftest.py` |
+| Windows test job is blocking | `.github/workflows/windows.yml` |
 
 ## 0. Where we start
 
@@ -77,16 +82,16 @@ the Windows build and installer (M4) bumps to **2.0.0**.
    the path in Settings → bundled `<app>/hamlib/bin` → `PATH`. Show the hamlib version in About.
 3. **(done)** A `run_hidden()` helper: `creationflags=CREATE_NO_WINDOW` on Windows, `encoding="utf-8",
    errors="replace"` instead of `text=True`; use it for every `subprocess` call.
-4. `serial_ports()`: COM ports from the registry on Windows; prefix `\\.\` for `COM10`+ when
+4. **(done)** `serial_ports()`: COM ports from the registry on Windows; prefix `\\.\` for `COM10`+ when
    building the `-r` argument.
-5. File-lock tolerant helpers (`replace_retry`, `rmtree_retry`): a few retries, then a clear
+5. **(done: `system.replace/rmtree/unlink`, ~1.5 s of retries)** File-lock tolerant helpers: a few retries, then a clear
    message; stop the player before replacing a recording.
 6. App icon from package data (`swl_notes/resources/swl-notes.svg` + `.ico`), not from `data/`.
 7. **(done)** Self-restart that works when frozen (`sys.frozen` → `sys.executable` + `sys.argv[1:]`).
 8. `encoding="utf-8"` in `stamp_version.py` and the tests.
-9. Wording: "Linux SDR"/"install libhamlib-utils"/`/dev/ttyUSB0` hints become per-platform.
+9. **(done)** Wording: "Linux SDR"/"install libhamlib-utils"/`/dev/ttyUSB0` hints become per-platform.
 
-### M2 — Windows CI for tests (size: M)
+### M2 — Windows CI for tests (size: M) — done: the Windows test job passes and is blocking
 1. `windows/requirements.txt` (pinned: PySide6, numpy, soundfile, pyenchant, pytest, pyinstaller).
 2. Job `windows-test` (windows-latest) in `develop.yml`: ruff, `pyside6-lrelease`, download +
    verify Hamlib, put `hamlib\bin` on `PATH`, run pytest offscreen.
@@ -95,8 +100,8 @@ the Windows build and installer (M4) bumps to **2.0.0**.
    platform; mocked xdg tests become "mail launcher" tests per platform.
 
 ### M3 — Windows features (size: M)
-1. Email via Simple MAPI with attachments; test with Thunderbird and Outlook.
-2. Spell checking: ship `es_ES` and `en_US` Hunspell dictionaries (LibreOffice dictionaries,
+1. **(done, `domain/mapi.py`; to try by hand with Thunderbird and Outlook)** Email via Simple MAPI with attachments; test with Thunderbird and Outlook.
+2. **(done: RLA-ES `es_ES` 2.9 next to pyenchant's English dictionaries; Qt's locale name)** Spell checking: ship `es_ES` and `en_US` Hunspell dictionaries (LibreOffice dictionaries,
    licences in `windows/licenses/`) and point enchant at them; map Windows locale names.
 3. ffmpeg: bundled (done); nothing to configure.
 4. GQRX remote control (TCP 7356) works as is; the "GQRX output" audio source stays hidden.

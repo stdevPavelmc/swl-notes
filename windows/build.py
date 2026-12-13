@@ -142,6 +142,12 @@ def freeze(ico: Path, version_txt: Path) -> Path:
 def assemble(app: Path, deps: Path) -> None:
     for name in ("hamlib", "ffmpeg"):
         shutil.copytree(deps / name, app / name, dirs_exist_ok=True)
+    # Spanish spelling: next to pyenchant's own dictionaries; its licences in licenses\spanish_dictionary
+    fetch_deps.install_hunspell(deps / "spanish_dictionary" / "hunspell", app / "_internal" / "enchant")
+    licences = app / "licenses" / "spanish_dictionary"
+    licences.mkdir(parents=True, exist_ok=True)
+    for path in (deps / "spanish_dictionary").glob("*.*"):
+        shutil.copy2(path, licences / path.name)
     for doc in DOCS:
         shutil.copy2(ROOT / doc, app / (doc if "." in doc else f"{doc}.txt"))
 
@@ -183,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     compile_translations()
     ico = write_ico(ROOT / "data" / "swl-notes.svg", BUILD / "swl-notes.ico")
     version_txt = version_file(BUILD / "version_info.txt", version, numeric)
-    fetch_deps.fetch(["hamlib", "ffmpeg"], BUILD / "deps", BUILD / "cache")
+    fetch_deps.fetch(fetch_deps.DEFAULT_NAMES, BUILD / "deps", BUILD / "cache")
     app = freeze(ico, version_txt)
     assemble(app, BUILD / "deps")
     print("portable:", portable_zip(app, out / zip_name))

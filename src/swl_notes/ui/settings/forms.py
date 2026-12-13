@@ -313,7 +313,7 @@ class RadioForm(QWidget):
         cat = QVBoxLayout(self.cat_box)
         self.managed = QRadioButton(self.tr("Launch rigctld (managed by SWL Notes)"))
         self.external = QRadioButton(self.tr("Connect to an existing rigctld (client mode)"))
-        self.gqrx = QRadioButton(self.tr("GQRX remote control (Linux SDR)"))
+        self.gqrx = QRadioButton(self.tr("GQRX remote control (SDR receiver)"))
         group = QButtonGroup(self)
         group.addButton(self.managed)
         group.addButton(self.external)

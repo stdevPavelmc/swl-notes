@@ -126,7 +126,8 @@ def test_report_includes_the_qsl_address(tmp_path):
     assert body.index("QSL card or eQSL") < body.index("postal address") < body.index("Best regards")
 
 
-def test_compose_prefers_xdg_email(tmp_path):
+def test_compose_prefers_xdg_email(tmp_path, monkeypatch):
+    monkeypatch.setattr(mail, "SEND_MAPI", None)  # the Linux path, also when the tests run on Windows
     started, opened = [], []
     how = mail.compose(["a@x.org"], "Subj", "Body, ‘quoted’ & 50%", [tmp_path / "r.flac"],
                        start=lambda argv: started.append(argv) or True,
@@ -224,6 +225,7 @@ def test_email_buttons(env, monkeypatch):
     assert area.email_station_button.isEnabled()
 
     started = []
+    monkeypatch.setattr(mail, "SEND_MAPI", None)
     monkeypatch.setattr(mail.shutil, "which", lambda name: "/usr/bin/" + name)
     monkeypatch.setattr(window, "start_detached", lambda argv: started.append(argv) or True)
     assert window.email_report(to_station=True) == "xdg-email"

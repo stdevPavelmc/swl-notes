@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
-import os
 import zipfile
 from pathlib import Path
 
+from swl_notes import system
 from swl_notes.export.data import ExportData
 
 
@@ -15,7 +15,7 @@ def write_text(path: Path, text: str, ascii_only: bool = False) -> None:
     path = Path(path)
     tmp = path.with_name(path.name + ".part")
     tmp.write_bytes(text.encode("ascii" if ascii_only else "utf-8"))
-    os.replace(tmp, path)
+    system.replace(tmp, path)
 
 
 def write_zip(path: Path, inner_name: str, text: str, data: ExportData, data_dir: Path,
@@ -33,5 +33,5 @@ def write_zip(path: Path, inner_name: str, text: str, data: ExportData, data_dir
                 zf.write(source, att.rel_path, compress_type=zipfile.ZIP_STORED)
             else:
                 missing.append(att.rel_path)
-    os.replace(tmp, path)
+    system.replace(tmp, path)
     return missing

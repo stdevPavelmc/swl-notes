@@ -28,9 +28,6 @@ jobs:
   test:
     name: Tests on Windows
     runs-on: windows-latest
-    # Until the Windows port of the test suite (docs/windows-roadmap.md, M2) is done, failures
-    # here are reported but do not block the build.
-    continue-on-error: true
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -46,10 +43,12 @@ jobs:
         with:
           path: build/windows/cache
           key: windows-deps-${{ hashFiles('windows/deps.json') }}
-      - name: Bundled programs (hamlib, ffmpeg) on PATH
+      - name: Bundled programs (hamlib, ffmpeg) on PATH, Spanish dictionary for pyenchant
         shell: bash
         run: |
-          python windows/fetch_deps.py --out build/windows/deps --cache build/windows/cache
+          enchant_dir=$(python -c "import enchant, os; print(os.path.dirname(enchant.__file__))")
+          python windows/fetch_deps.py --out build/windows/deps --cache build/windows/cache \
+            --hunspell-into "$enchant_dir"
           # Windows paths (C:\…): bash's /d/a/… form is not understood by Python's shutil.which
           cygpath -w "$PWD/build/windows/deps/hamlib/bin" >> "$GITHUB_PATH"
           cygpath -w "$PWD/build/windows/deps/ffmpeg/bin" >> "$GITHUB_PATH"

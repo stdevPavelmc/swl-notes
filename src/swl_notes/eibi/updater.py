@@ -9,7 +9,6 @@ previous season's file while the new one is not published yet.
 from __future__ import annotations
 
 import json
-import os
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -17,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from swl_notes import __version__
+from swl_notes import __version__, system
 from swl_notes.eibi.schedule import ENCODING, ScheduleError, parse
 from swl_notes.eibi.season import Season, season_for
 
@@ -82,7 +81,7 @@ def _write_state(data_dir: Path, state: dict) -> None:
     path = folder(data_dir) / STATE_FILE
     tmp = path.with_name(path.name + ".part")
     tmp.write_text(json.dumps(state, indent=1, sort_keys=True), encoding="utf-8")
-    os.replace(tmp, path)
+    system.replace(tmp, path)
 
 
 def local_season(data_dir: Path, when: datetime) -> Season | None:
@@ -120,7 +119,7 @@ def _get(fetch: Fetch, data_dir: Path, state: dict, name: str, validate) -> tupl
         return "error", f"{name}: {exc}"  # keep the previous good file
     tmp = target.with_name(name + ".part")
     tmp.write_bytes(reply.body)
-    os.replace(tmp, target)
+    system.replace(tmp, target)
     files[name] = {"etag": reply.etag, "last_modified": reply.last_modified}
     return "saved", ""
 

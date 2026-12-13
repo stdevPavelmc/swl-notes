@@ -159,7 +159,7 @@ def prepare(entry: Entry, data_dir: Path, make_card: Callable[[Path], None],
     lst = entry.listening
     folder = Path(data_dir) / SHARE_DIR / f"L{lst.id:06d}"
     if folder.exists():
-        shutil.rmtree(folder)
+        system.rmtree(folder)
     folder.mkdir(parents=True)
     kit = ShareKit(folder)
     card = folder / f"L{lst.id:06d}_card.png"

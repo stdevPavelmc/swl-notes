@@ -105,7 +105,9 @@ def test_deps_json_is_complete():
     deps = json.loads((ROOT / "windows" / "deps.json").read_text(encoding="utf-8"))
     assert {"rigctld.exe", "rigctl.exe"} <= set(deps["hamlib"]["need"])
     assert "ffmpeg.exe" in deps["ffmpeg"]["need"]
-    for name in ("hamlib", "ffmpeg"):
+    assert {"es_ES.dic", "es_ES.aff"} <= set(deps["spanish_dictionary"]["need"])
+    assert set(fetch_deps.DEFAULT_NAMES) == {k for k in deps if not k.startswith("_")}
+    for name in fetch_deps.DEFAULT_NAMES:
         dep = deps[name]
         assert dep["url"].startswith("https://") and dep["version"] in dep["url"]
         assert dep["source"] and dep["license"] and dep["copy"] in ("folder", "need")
@@ -156,3 +158,24 @@ def test_installer_script_updates_in_place():
     for line in ("PrivilegesRequired=lowest", "CloseApplications=yes", "UsePreviousAppDir=yes",
                  'Name: "{app}\\_internal"', f'Filename: "{{app}}\\{build.EXE_NAME}.exe"'):
         assert line in iss, line
+
+
+def test_fetch_dictionary_into_hunspell_and_install(tmp_path):
+    archive = _zip(tmp_path / "es_ES.oxt", {
+        "es_ES.dic": b"2\nhola\nradio\n", "es_ES.aff": b"SET UTF-8\n", "GPLv3.txt": b"GPL",
+        "description.xml": b"<x/>", "META-INF/manifest.xml": b"<m/>"})
+    deps = _deps(tmp_path, spanish_dictionary=_dep(archive, ["es_ES.dic", "es_ES.aff"], into="hunspell"))
+    out = tmp_path / "out"
+    summary = fetch_deps.fetch(["spanish_dictionary"], out, tmp_path / "cache", deps)
+    assert summary["spanish_dictionary"]["files"] == [
+        "spanish_dictionary/GPLv3.txt", "spanish_dictionary/hunspell/es_ES.aff",
+        "spanish_dictionary/hunspell/es_ES.dic"]
+    package = tmp_path / "enchant"  # pyenchant's Windows layout
+    shipped = package / "data" / "mingw64" / "share" / "enchant" / "hunspell"
+    shipped.mkdir(parents=True)
+    (shipped / "en_US.dic").write_text("1\nradio\n")
+    assert fetch_deps.install_hunspell(out / "spanish_dictionary" / "hunspell", package) == shipped
+    assert sorted(p.name for p in shipped.iterdir()) == ["en_US.dic", "es_ES.aff", "es_ES.dic"]
+    with pytest.raises(SystemExit):
+        fetch_deps.install_hunspell(out / "spanish_dictionary" / "hunspell", tmp_path / "empty")
+

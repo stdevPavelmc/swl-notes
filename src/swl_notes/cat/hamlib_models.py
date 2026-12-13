@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import glob
 import os
+import re
 import shutil
 import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -60,8 +62,33 @@ def hamlib_models() -> tuple[HamlibModel, ...]:
     return tuple(parse_rigctl_list(out))
 
 
-def serial_ports(dev: str = "/dev") -> list[str]:
-    """Likely serial ports: stable names first (udev symlinks such as /dev/ft991a, by-id), then ttyUSB/ACM."""
+def windows_com_ports(values: Iterable[str] | None = None) -> list[str]:
+    """COM ports present now (``HKLM\\HARDWARE\\DEVICEMAP\\SERIALCOMM``), in number order."""
+    if values is None:
+        values = []
+        try:
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DEVICEMAP\SERIALCOMM") as key:
+                index = 0
+                while True:
+                    try:
+                        _name, value, _kind = winreg.EnumValue(key, index)
+                    except OSError:
+                        break
+                    values.append(str(value))
+                    index += 1
+        except (ImportError, OSError):  # not Windows, or no serial port at all (no key)
+            return []
+    ports = {v.strip().upper() for v in values if re.fullmatch(r"\s*COM\d+\s*", v, re.I)}
+    return sorted(ports, key=lambda p: int(p[3:]))
+
+
+def serial_ports(dev: str = "/dev", windows: bool | None = None) -> list[str]:
+    """Likely serial ports. Linux: stable names first (udev symlinks such as /dev/ft991a, by-id),
+    then ttyUSB/ACM. Windows: COM1, COM3…"""
+    if system.IS_WINDOWS if windows is None else windows:
+        return windows_com_ports()
     found: list[str] = []
     try:
         for name in sorted(os.listdir(dev)):

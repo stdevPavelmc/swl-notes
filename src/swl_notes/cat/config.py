@@ -10,7 +10,7 @@ from enum import Enum
 class CatBackend(str, Enum):
     MANAGED = "managed"  # SWL Notes launches and stops its own rigctld
     EXTERNAL = "external"  # connect as a client to an already running rigctld
-    GQRX = "gqrx"  # GQRX's own remote control (not hamlib), Linux SDR receiver
+    GQRX = "gqrx"  # GQRX's own remote control (not hamlib), SDR receiver (Linux, Windows)
 
 
 # How each backend is stored in the radio table: (cat_backend, cat_protocol). GQRX is a client

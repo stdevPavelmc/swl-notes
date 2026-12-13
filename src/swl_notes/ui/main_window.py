@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import html
 import shutil
 from datetime import datetime, timedelta
@@ -553,7 +554,8 @@ class MainWindow(QMainWindow):
         how = mail.compose(report.to, report.subject, report.body, report.files,
                            start=self.start_detached, open_url=lambda url: QDesktopServices.openUrl(QUrl(url)))
         if how == "mailto" and report.files:
-            self.notify(self.tr("Email opened without attachments (xdg-email not found): attach them yourself."))
+            self.notify(self.tr("Email opened without attachments (no mail program accepts them): "
+                                "attach them yourself."))
         elif how:
             self.notify(self.tr("Email opened in your mail program."))
         else:
@@ -979,16 +981,24 @@ class MainWindow(QMainWindow):
         try:
             self.recorder.start(path, self._input_device(), max_seconds=max_s, target_rate=rate)
         except RuntimeError as exc:
-            path.unlink(missing_ok=True)
+            self._discard_file(path)
             self.notify(self.tr("Cannot record: {error}").format(error=exc))
             return
         self._update_transport()
+
+    @staticmethod
+    def _discard_file(path: str | Path) -> None:
+        """Delete an empty or failed recording; a file still locked on Windows is left for later."""
+        from swl_notes import system
+
+        with contextlib.suppress(OSError):
+            system.unlink(path)
 
     def _recording_finished(self, path: str, seconds: float) -> None:
         plan = self.recorder.plan
         max_s = self.recorder.max_seconds
         if seconds <= 0.05:  # stopped before any audio arrived
-            Path(path).unlink(missing_ok=True)
+            self._discard_file(path)
             self._update_transport()
             return
         normalized = ""

@@ -7,6 +7,7 @@ Result::
 
     <out>/hamlib/bin/rigctld.exe, rigctl.exe, *.dll   + licence files and SOURCE.txt
     <out>/ffmpeg/bin/ffmpeg.exe, ffprobe.exe          + LICENSE.txt and SOURCE.txt
+    <out>/spanish_dictionary/hunspell/es_ES.dic, .aff  + licences and SOURCE.txt
 
 Each archive is checked against its pinned SHA-256 (deps.json), else against the upstream
 checksum file; with neither, the hash is printed (a GitHub warning) so it can be pinned.
@@ -25,7 +26,8 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parent
-LICENSE_PREFIXES = ("copying", "license", "licence", "readme", "authors", "news")
+LICENSE_PREFIXES = ("copying", "license", "licence", "readme", "authors", "news", "gpl", "lgpl", "mpl")
+DEFAULT_NAMES = ["hamlib", "ffmpeg", "spanish_dictionary"]
 
 
 def sha256(path: Path) -> str:
@@ -73,11 +75,13 @@ def verify(name: str, dep: dict, archive: Path, cache: Path) -> str:
 
 
 def unpack(name: str, dep: dict, archive: Path, out: Path) -> list[str]:
-    """Copy the wanted files to ``out/<name>/bin`` and the licence files to ``out/<name>``."""
+    """Copy the wanted files to ``out/<name>/<into>`` (default ``bin``) and the licence files to
+    ``out/<name>``."""
     target = out / name
+    into = dep.get("into", "bin")
     if target.exists():
         shutil.rmtree(target)
-    (target / "bin").mkdir(parents=True)
+    (target / into).mkdir(parents=True)
     need = {n.lower() for n in dep["need"]}
     with zipfile.ZipFile(archive) as zf:
         members = [m for m in zf.infolist() if not m.is_dir()]
@@ -97,7 +101,7 @@ def unpack(name: str, dep: dict, archive: Path, out: Path) -> list[str]:
                 if len(PurePosixPath(m.filename).parts) == root_depth + 1
                 and PurePosixPath(m.filename).name.lower().startswith(LICENSE_PREFIXES)]
         copied = []
-        for member, dest_dir in [*((m, target / "bin") for m in chosen), *((m, target) for m in docs)]:
+        for member, dest_dir in [*((m, target / into) for m in chosen), *((m, target) for m in docs)]:
             dest = dest_dir / PurePosixPath(member.filename).name
             with zf.open(member) as src, dest.open("wb") as fh:
                 shutil.copyfileobj(src, fh)
@@ -121,13 +125,30 @@ def fetch(names: list[str], out: Path, cache: Path, deps_file: Path = HERE / "de
     return summary
 
 
+def install_hunspell(dictionaries: Path, package: Path) -> Path:
+    """Copy the .dic/.aff files next to the Hunspell dictionaries that pyenchant ships (Windows),
+    where its Enchant finds them. Returns that folder."""
+    shipped = sorted(package.rglob("en_US.dic")) or sorted(package.rglob("*.dic"))
+    if not shipped:
+        raise SystemExit(f"no Hunspell dictionary folder inside {package}")
+    folder = shipped[0].parent
+    for path in sorted(dictionaries.glob("*.dic")) + sorted(dictionaries.glob("*.aff")):
+        shutil.copy2(path, folder / path.name)
+    return folder
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=Path("build/windows/deps"))
     parser.add_argument("--cache", type=Path, default=Path("build/windows/cache"))
-    parser.add_argument("names", nargs="*", default=["hamlib", "ffmpeg"])
+    parser.add_argument("--hunspell-into", type=Path, metavar="PACKAGE",
+                        help="also copy the Spanish dictionary into this pyenchant package folder")
+    parser.add_argument("names", nargs="*", default=DEFAULT_NAMES)
     args = parser.parse_args(argv)
     fetch(args.names, args.out, args.cache)
+    if args.hunspell_into:
+        folder = install_hunspell(args.out / "spanish_dictionary" / "hunspell", args.hunspell_into)
+        print(f"Spanish dictionary installed in {folder}")
     return 0
 
 

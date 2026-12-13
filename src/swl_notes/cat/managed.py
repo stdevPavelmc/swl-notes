@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import socket
 import subprocess
@@ -18,6 +19,14 @@ def free_tcp_port(host: str = "127.0.0.1") -> int:
         return sock.getsockname()[1]
 
 
+def hamlib_serial_path(port: str, windows: bool | None = None) -> str:
+    """Windows reaches COM10 and above only as ``\\\\.\\COM10``; other names pass unchanged."""
+    match = re.fullmatch(r"COM(\d+)", port.strip(), re.I)
+    if (system.IS_WINDOWS if windows is None else windows) and match and int(match.group(1)) >= 10:
+        return rf"\\.\COM{match.group(1)}"
+    return port
+
+
 def rigctld_command(cfg: RadioCatConfig, port: int, host: str = "127.0.0.1") -> list[str]:
     """Build the rigctld command line for ``cfg`` listening on ``host:port``."""
     if cfg.hamlib_model is None:
@@ -25,7 +34,7 @@ def rigctld_command(cfg: RadioCatConfig, port: int, host: str = "127.0.0.1") -> 
     exe = shutil.which("rigctld") or "rigctld"
     argv = [exe, "-m", str(cfg.hamlib_model), "-T", host, "-t", str(port)]
     if cfg.serial_port:
-        argv += ["-r", cfg.serial_port]
+        argv += ["-r", hamlib_serial_path(cfg.serial_port)]
     if cfg.baud:
         argv += ["-s", str(cfg.baud)]
     if cfg.civ_address:

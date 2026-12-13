@@ -19,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
+from swl_notes import system
 from swl_notes.db.store import Attachment, Store
 from swl_notes.domain.deletion import DeletionPlan, DeletionResult, DeletionService, qt_move_to_trash
 from swl_notes.domain.formats import format_khz, utc_now
@@ -178,7 +179,7 @@ class AttachmentService:
                         rel = media_rel_path(listening_id, listening.created_utc, f.kind, index, f.path.suffix)
                     target = self.data_dir / rel
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    os.replace(f.path, target)
+                    system.replace(f.path, target)
                     moved.append((target, f.path))
                     att_id = self.store.add_attachment(listening_id, f.kind, rel, f.created_utc,
                                                        f.duration_s, f.sample_rate)
@@ -188,7 +189,7 @@ class AttachmentService:
         except BaseException:
             for target, original in reversed(moved):  # put the files back: the rows were rolled back
                 if target.exists():
-                    os.replace(target, original)
+                    system.replace(target, original)
             raise
         return ids
 
@@ -231,13 +232,13 @@ class AttachmentService:
             target = self.data_dir / rel
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(source, target)
+                system.replace(source, target)
             except OSError:
                 continue
             try:
                 self.store.set_attachment_path(att.id, rel)
             except BaseException:
-                os.replace(target, source)
+                system.replace(target, source)
                 raise
             done.append((att.rel_path, rel))
         return done

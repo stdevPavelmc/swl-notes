@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import soundfile
 
+from swl_notes import system
 from swl_notes.audio import TARGET_RATE
 
 
@@ -69,5 +70,5 @@ def normalize_flac(path: str | Path, target_dbfs: float = NORMALIZE_DBFS) -> flo
     scaled = np.clip(np.round(data.astype(np.float64) * gain), -32768, 32767).astype(np.int16)
     tmp = path.with_name(path.name + ".tmp")
     soundfile.write(str(tmp), scaled, rate, format="FLAC", subtype="PCM_16")
-    tmp.replace(path)
+    system.replace(tmp, path)
     return 20 * float(np.log10(gain))

@@ -6,7 +6,7 @@ Examples:
   python3 -m swl_notes.tools.cat_probe --host 127.0.0.1 --port 4532
 
   # Let SWL Notes launch its own rigctld (managed backend), e.g. a Yaesu FT-991A at 38400 bps
-  python3 -m swl_notes.tools.cat_probe --model 1035 --serial /dev/ttyUSB0 --baud 38400
+  python3 -m swl_notes.tools.cat_probe --model 1035 --serial /dev/ttyUSB0 --baud 38400   (Windows: --serial COM3)
 
   # Find the hamlib model number
   python3 -m swl_notes.tools.cat_probe --list-models ft-991
@@ -30,7 +30,8 @@ from swl_notes.cat import CatBackend, RadioCatConfig, RigctldClient, RigctldProc
 def list_models(pattern: str) -> int:
     exe = shutil.which("rigctl")
     if not exe:
-        print("rigctl not found: install libhamlib-utils", file=sys.stderr)
+        print("rigctl not found: install hamlib (Debian/Ubuntu: libhamlib-utils; the Windows build includes it)",
+              file=sys.stderr)
         return 1
     out = system.run([exe, "-l"], capture_output=True, text=True, check=False).stdout
     lines = out.splitlines()
@@ -114,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
     ext.add_argument("--port", type=int, default=4532)
     man = parser.add_argument_group("managed rigctld (launched by this tool)")
     man.add_argument("--model", type=int, help="hamlib model number (see --list-models)")
-    man.add_argument("--serial", help="serial device, e.g. /dev/ttyUSB0")
+    man.add_argument("--serial", help="serial device, e.g. /dev/ttyUSB0 or COM3")
     man.add_argument("--baud", type=int)
     man.add_argument("--data-bits", type=int)
     man.add_argument("--stop-bits", type=int)

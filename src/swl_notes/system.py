@@ -14,9 +14,11 @@ On Linux none of this exists and nothing changes: the tools come from the distri
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
-from collections.abc import MutableMapping
+import time
+from collections.abc import Callable, MutableMapping
 from pathlib import Path
 
 IS_WINDOWS = sys.platform == "win32"
@@ -85,3 +87,35 @@ def restart_argv() -> tuple[str, list[str]]:
     if getattr(sys, "frozen", False):
         return sys.executable, sys.argv[1:]
     return sys.executable, sys.orig_argv[1:]
+
+
+# Windows refuses to replace or delete a file that another program has open (the audio player,
+# Explorer's preview, an antivirus scan). Those locks last moments: retry for about 1.5 s.
+LOCK_RETRY_DELAYS = (0.05, 0.1, 0.2, 0.4, 0.8)
+
+
+def _retry_locked(action: Callable, *args, windows: bool | None = None, sleep: Callable = time.sleep):
+    retry = IS_WINDOWS if windows is None else windows
+    for delay in (*(LOCK_RETRY_DELAYS if retry else ()), None):
+        try:
+            return action(*args)
+        except PermissionError:
+            if delay is None:
+                raise
+            sleep(delay)
+    return None
+
+
+def replace(src: str | os.PathLike, dst: str | os.PathLike, **kw) -> None:
+    """``os.replace``, retried while Windows reports the file in use."""
+    _retry_locked(os.replace, src, dst, **kw)
+
+
+def rmtree(path: str | os.PathLike, **kw) -> None:
+    """``shutil.rmtree``, retried while Windows reports a file in use."""
+    _retry_locked(shutil.rmtree, path, **kw)
+
+
+def unlink(path: str | os.PathLike, **kw) -> None:
+    """Delete a file if it exists, retried while Windows reports it in use."""
+    _retry_locked(Path(path).unlink, True, **kw)

@@ -8,11 +8,10 @@ Words with digits and all-caps abbreviations (UNID, SINPO, QSB) are never flagge
 
 from __future__ import annotations
 
-import locale
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QRegularExpression, QSize, Qt, Signal
+from PySide6.QtCore import QLocale, QRegularExpression, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QSyntaxHighlighter, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QPlainTextEdit
 
@@ -39,7 +38,8 @@ def _pick(prefix: str, preferred: list[str]) -> str | None:
 
 def default_languages() -> list[str]:
     """Spanish (the system's variant if it is Spanish, else es_ES) and English (en_US)."""
-    system = (locale.getlocale()[0] or "").split(".")[0]
+    # Qt names the locale es_ES on every system (Windows' own name would be Spanish_Spain)
+    system = QLocale.system().name()
     es = _pick("es", ([system] if system.startswith("es_") else []) + ["es_ES"])
     en = _pick("en", ([system] if system.startswith("en_") else []) + ["en_US"])
     return [tag for tag in (es, en) if tag]

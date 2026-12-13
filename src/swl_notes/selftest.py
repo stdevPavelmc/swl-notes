@@ -122,8 +122,10 @@ def _spelling() -> str:
     import enchant
 
     languages = enchant.list_languages()
-    found = {lang: any(tag.startswith(lang) for tag in languages) for lang in ("es", "en")}
-    return f"{len(languages)} dictionaries; " + ", ".join(f"{k}: {'yes' if v else 'no'}" for k, v in found.items())
+    missing = [lang for lang in ("es", "en") if not any(tag.startswith(lang) for tag in languages)]
+    if missing:
+        raise RuntimeError(f"no {' or '.join(missing)} dictionary ({len(languages)} dictionaries)")
+    return f"{len(languages)} dictionaries, Spanish and English included"
 
 
 def _data_folder() -> str:
@@ -145,7 +147,7 @@ CHECKS: list[tuple[str, Callable[[], str], bool]] = [
     ("spelling", _spelling, False),
     ("data_folder", _data_folder, True),
 ]
-BUNDLED = {"hamlib_models", "rigctld", "ffmpeg"}
+BUNDLED = {"hamlib_models", "rigctld", "ffmpeg", "spelling"}
 
 
 def run_checks(bundled: bool | None = None, only: set[str] | None = None) -> list[Check]:

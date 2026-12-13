@@ -45,7 +45,7 @@ class DeletionResult:
 
 
 def qt_move_to_trash(path: Path) -> bool:
-    """Move a file to the desktop trash with Qt (freedesktop.org trash on Linux)."""
+    """Move a file to the desktop trash with Qt (freedesktop.org trash on Linux, Recycle Bin on Windows)."""
     from PySide6.QtCore import QFile
 
     return bool(QFile.moveToTrash(str(path)))

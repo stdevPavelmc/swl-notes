@@ -5,7 +5,10 @@
     "url": "https://github.com/Hamlib/Hamlib/releases/download/4.7.2/hamlib-w64-4.7.2.zip",
     "sha256": "8553bc6c5c6032e8debf99c017e98f58fed7e07e7c25d04815dc3e8bbe3304c7",
     "checksums": "",
-    "need": ["rigctld.exe", "rigctl.exe"],
+    "need": [
+      "rigctld.exe",
+      "rigctl.exe"
+    ],
     "copy": "folder",
     "source": "https://github.com/Hamlib/Hamlib/releases/tag/4.7.2",
     "license": "Hamlib: LGPL-2.1-or-later (library), GPL-2.0-or-later (rigctl, rigctld)"
@@ -15,9 +18,26 @@
     "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-8.1.zip",
     "sha256": "",
     "checksums": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256",
-    "need": ["ffmpeg.exe", "ffprobe.exe"],
+    "need": [
+      "ffmpeg.exe",
+      "ffprobe.exe"
+    ],
     "copy": "need",
     "source": "https://ffmpeg.org/download.html#releases (build scripts: https://github.com/BtbN/FFmpeg-Builds)",
     "license": "FFmpeg built with GPL libraries (x264, x265…): GPL-3.0-or-later"
+  },
+  "spanish_dictionary": {
+    "version": "2.9",
+    "url": "https://github.com/sbosio/rla-es/releases/download/v2.9/es_ES.oxt",
+    "sha256": "",
+    "checksums": "",
+    "need": [
+      "es_ES.dic",
+      "es_ES.aff"
+    ],
+    "copy": "need",
+    "into": "hunspell",
+    "source": "https://github.com/sbosio/rla-es",
+    "license": "RLA-ES Spanish dictionary: GPL-3.0-or-later, LGPL-3.0-or-later or MPL-1.1 (tri-licence)"
   }
 }

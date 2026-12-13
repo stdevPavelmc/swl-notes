@@ -14,6 +14,7 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
+from swl_notes import system
 from swl_notes.paths import DB_NAME
 
 SKIP_DIRS = {".pending"}  # attachments of a listening not saved yet
@@ -60,5 +61,5 @@ def make_backup(conn: sqlite3.Connection, data_dir: Path, target: Path,
                 zf.write(path, rel, compress_type=zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED)
                 if progress:
                     progress(i, len(files))
-    os.replace(tmp_zip, target)
+    system.replace(tmp_zip, target)
     return len(files) + 1

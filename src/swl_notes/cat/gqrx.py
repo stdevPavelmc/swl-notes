@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Client for GQRX's remote control (IDEA.md §7.2), on Linux.
+"""Client for GQRX's remote control (IDEA.md §7.2): plain TCP, on Linux and Windows.
 
 GQRX does not use hamlib: it answers a small copy of rigctld's *plain* protocol on TCP 7356
 (Tools → Remote control). Differences that matter here:
