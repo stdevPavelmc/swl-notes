@@ -71,6 +71,10 @@ Never remove or reorder existing entries. Do not add tools or AI agents as autho
   `sudo make install` installs it. `make test` runs the tests in Docker.
 - Quick local run of the tests:
   `PYTHONPATH=src QT_QPA_PLATFORM=offscreen python3 -m pytest -q -p no:cacheprovider tests/`
+- Windows: `windows/build.py` (on Windows) makes the installer and the portable `.zip`;
+  `windows/deps.json` pins Hamlib, ffmpeg and the Spanish dictionary (bumping one is a PATCH).
+  `.github/workflows/windows.yml` tests, builds, installs and runs `--self-test` on clean Windows;
+  it must stay green. Platform-specific code goes through `src/swl_notes/system.py`.
 - Translations: `make i18n`, translate every `type="unfinished"` entry in
   `translations/swl-notes_es.ts`, then `make src/swl_notes/i18n/swl-notes_es.qm`.
 

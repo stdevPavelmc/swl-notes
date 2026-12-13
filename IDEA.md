@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
-| **Versión del documento** | 44 (2026-12-12) |
+| **Versión del documento** | 45 (2026-12-12) |
 | **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
@@ -1181,6 +1181,27 @@ encuentran igual con la app instalada que con `make run`.
 
 ---
 
+### 9.7 Windows
+
+Desde la versión 2.0.0 SWL Notes funciona en **Windows 10/11 x64** (plan y estado:
+`docs/windows-roadmap.md`).
+
+- **Paquetes**: instalador Inno Setup por usuario, sin permisos de administrador
+  (`%LOCALAPPDATA%\Programs\SWL Notes`), y `.zip` portable. Un instalador más nuevo actualiza en
+  su sitio (mismo `AppId`): cierra la app, reemplaza el programa entero y no toca los datos. El
+  portable tiene `portable.txt` junto al `.exe` y guarda los datos en `SWL Notes\data`.
+- **Incluye** Hamlib 4.7.2 (la app arranca su propio `rigctld.exe`), ffmpeg 8.1 (build GPL de
+  BtbN) y el diccionario español RLA-ES junto a los ingleses de pyenchant; versiones y SHA-256 en
+  `windows/deps.json`, descargados y verificados al construir.
+- **Datos**: `%LOCALAPPDATA%\swl-notes`, con la misma estructura que en Linux: una copia de
+  seguridad pasa de un sistema a otro.
+- **Diferencias**: puertos COM (desde el registro; COM10 y más como `\\.\COM10`), correo con
+  adjuntos por Simple MAPI (Outlook, Thunderbird…), programas externos sin ventana de consola,
+  reintentos al mover o borrar archivos bloqueados. Sin grabación de la salida de GQRX (PipeWire
+  es de Linux).
+- **Comprobación**: `swl-notes --self-test informe.json`; GitHub Actions instala, actualiza,
+  desinstala y prueba el portable en Windows limpio en cada push.
+
 ## 10. Riesgos técnicos
 
 | Riesgo | Cómo se valida | Plan B |
@@ -1513,6 +1534,7 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 70 | Dirección postal para QSL en papel (4 líneas) en *Radioescucha*, incluida en los informes por correo | §4.10, §4.14 |
 | 71 | La versión se escribe solo en `__init__.py`; la construcción la pone en la página de manual, la metainfo y `debian/changelog` | §9.6 |
 | 72 | Cada commit sube la versión: revisión por correcciones y ajustes, menor por funciones, mayor por cambios que rompen (plataformas nuevas) | §9.6 |
+| 73 | Windows 10/11 x64 (2.0.0): instalador por usuario que se actualiza en su sitio y `.zip` portable, con Hamlib, ffmpeg y diccionario español incluidos | §9.7 |
 
 ---
 

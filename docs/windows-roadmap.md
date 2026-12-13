@@ -4,8 +4,9 @@ Branch: `windows_support` (from `main` at 1.2.0). Goal: a Windows 10/11 x64 inst
 that bundles the latest stable **Hamlib** so the app starts and manages its own `rigctld` for CAT,
 exactly as it does on Linux today, with no extra installs for the user.
 
-Status (2026-12-12): proposal approved in part; the build, installer, portable .zip and Windows
-CI are in place (see **Done so far** below), not yet run on GitHub.
+Status (2026-12-13): **2.0.0 ready on `windows_support`**: M1–M5 done and green on GitHub
+Actions (tests on Windows, build, install/update/uninstall/portable checks on Windows Server 2022
+and 2025). Left: the manual tests below on a real Windows PC with a radio, then M6.
 
 ## Done so far
 
@@ -147,7 +148,7 @@ the Windows build and installer (M4) bumps to **2.0.0**.
 - `rigctl -l` parsing against the real Windows output (fixture captured from 4.7.2).
 - Frozen-app smoke test: silent install (`/VERYSILENT /CURRENTUSER`) on the runner, then
   `swl-notes.exe --self-test`, then silent uninstall and a check that the data folder is kept.
-- Backup made on Linux restores on Windows and back (paths, media, database).
+- A backup made on Linux, unzipped on Windows, opens with its media (and the other way round).
 
 **Manual (before each Windows release, Windows 10 22H2 and Windows 11, clean VM + real PC):**
 - Install without admin, Start menu, first-run wizard, English/Spanish UI.

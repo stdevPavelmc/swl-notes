@@ -1,6 +1,6 @@
 # SWL Notes
 
-Shortwave listening (SWL) logbook for Linux. Log what you hear, when (always UTC) and how:
+Shortwave listening (SWL) logbook for Linux and Windows. Log what you hear, when (always UTC) and how:
 station, mode, language, S-meter and SINPO, with comments, FLAC recordings, screenshots and any
 other file. Interface in English and Spanish.
 
@@ -46,12 +46,30 @@ sudo apt install ./swl-notes_*_all.deb
 One package for amd64 and arm64. hamlib's `rigctld` comes with it, as a dependency. The user guide
 is in the [wiki](https://github.com/stdevPavelmc/swl-notes/wiki).
 
+## Install (Windows 10/11, x64)
+
+From the same [releases](https://github.com/stdevPavelmc/swl-notes/releases) page:
+
+- **`swl-notes-<version>-windows-x64-setup.exe`**: installs SWL Notes for your user, without
+  administrator rights. To update, run the setup of a newer version: it replaces the program and
+  keeps your data.
+- **`swl-notes-<version>-windows-x64-portable.zip`**: unzip it anywhere (a USB stick too) and run
+  `SWL Notes\swl-notes.exe`; the data folder is `SWL Notes\data`. To update, unzip a newer version
+  over it.
+
+Both include Hamlib (SWL Notes starts its own `rigctld`), ffmpeg and the Spanish and English
+spelling dictionaries. The files are not signed yet, so Windows SmartScreen may warn the first
+time: *More info → Run anyway*. Radios appear as COM ports; USB cables need their driver (for
+example Silicon Labs CP210x for Yaesu and Icom radios).
+
 ## Data
 
-Everything lives in one folder, `~/.local/share/swl-notes/` (or `$XDG_DATA_HOME/swl-notes`):
+Everything lives in one folder, `~/.local/share/swl-notes/` on Linux (or `$XDG_DATA_HOME/swl-notes`),
+`%LOCALAPPDATA%\swl-notes` on Windows (`SWL Notes\data` for the portable copy):
 the SQLite database (settings included), `multimedia/` with recordings, images and files, and
 `eibi/` with the downloaded schedules. Paths inside are relative, so the folder can be copied to
-another computer. Use another folder with `swl-notes --data-dir /path` or `SWL_NOTES_DIR`.
+another computer, also between Linux and Windows. Use another folder with
+`swl-notes --data-dir /path` or `SWL_NOTES_DIR`.
 
 Make backups with ⚙ → General → *Back up to .zip…* rather than copying the folder while the app
 is open.
@@ -91,14 +109,20 @@ sudo make install    # installs the .deb with apt
 | `make uninstall` | Remove the installed package (`sudo`) |
 | `make clean` | Remove generated files |
 
-`SWL_NOTES_LANG=es make run` forces the Spanish interface whatever the setting says. The full
+`SWL_NOTES_LANG=es make run` forces the Spanish interface whatever the setting says.
+`swl-notes --self-test report.json` checks an installation (database, translations, audio, Hamlib
+with its dummy radio, ffmpeg, spelling) and writes a JSON report.
+
+The Windows installer and portable `.zip` are built on Windows by `windows/build.py`
+(PyInstaller + Inno Setup, Hamlib and ffmpeg from `windows/deps.json`); GitHub Actions does it in
+`.github/workflows/windows.yml`. See [docs/windows-roadmap.md](docs/windows-roadmap.md). The full
 design (in Spanish) is in [IDEA.md](IDEA.md).
 
 ### Diagnostic tools
 
 ```
 PYTHONPATH=src python3 -m swl_notes.tools.cat_probe --port 4532          # existing rigctld
-PYTHONPATH=src python3 -m swl_notes.tools.cat_probe --model 1035 --serial /dev/ttyUSB0 --baud 38400   # FT-991A
+PYTHONPATH=src python3 -m swl_notes.tools.cat_probe --model 1035 --serial /dev/ttyUSB0 --baud 38400   # FT-991A (Windows: --serial COM3)
 PYTHONPATH=src python3 -m swl_notes.tools.audio_probe --list
 PYTHONPATH=src python3 -m swl_notes.tools.audio_probe --device "USB" --seconds 15
 ```
@@ -111,8 +135,11 @@ in [CHANGELOG.md](CHANGELOG.md) under *Unreleased*; [AGENTS.md](AGENTS.md) has t
 
 - **develop** (GitHub Actions): lint, tests and a development package
   `swl-notes_<version>~dev<n>+g<commit>_all.deb` as a build artifact.
-- **main**: the package is built and tested on amd64 and arm64, and a draft release `v<version>`
-  is prepared with the `.deb`, its checksum and the changes since the previous version.
+- **Windows** (pushes and pull requests): tests on Windows, the installer and portable `.zip`,
+  then install, `--self-test`, update in place, uninstall and portable checks on clean Windows.
+- **main**: the package is built and tested on amd64 and arm64, the Windows files are built and
+  checked, and a draft release `v<version>` is prepared with the `.deb`, the Windows setup and
+  `.zip`, their checksums and the changes since the previous version.
 
 ## Authors
 

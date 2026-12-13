@@ -9,6 +9,30 @@ fixes.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-13
+
+### Added
+
+- **Windows 10/11 (x64)**: an installer and a portable `.zip`, built and tested on GitHub Actions.
+  - The installer needs no administrator rights (`%LOCALAPPDATA%\Programs\SWL Notes`); running a
+    newer one over an installed SWL Notes updates it in place and keeps the data.
+  - The portable `.zip` keeps its data folder next to the program (`SWL Notes\data`); unzip a new
+    version over it to update.
+  - Includes **Hamlib 4.7.2** (SWL Notes starts its own `rigctld`, as on Linux), **ffmpeg 8.1**
+    for the shared video, and the Spanish and English spelling dictionaries.
+  - Serial ports are listed as COM ports (COM10 and above work too).
+  - Reception reports open in the Windows mail program (Outlook, Thunderbird…) with the
+    attachments (Simple MAPI).
+- `swl-notes --self-test REPORT.json`: checks the database, translations, FLAC, audio, Hamlib
+  (with its dummy radio), ffmpeg, spelling and the data folder, and writes a report.
+
+### Changed
+
+- Default data folder on Windows: `%LOCALAPPDATA%\swl-notes` (Linux: unchanged,
+  `~/.local/share/swl-notes`). Its contents are the same on both systems: a backup made on one
+  can be unzipped on the other.
+- The GQRX option reads "SDR receiver" (GQRX runs on Windows too).
+
 ## [1.2.0] - 2026-12-12
 
 ### Added
