@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
+from swl_notes import system
 from swl_notes.domain.formats import format_khz
 from swl_notes.export.data import Entry, Operator
 from swl_notes.export.report import detail_lines
@@ -98,7 +99,7 @@ class ShareKit:
     video_error: str = ""
 
 
-def audio_seconds(audio: Path, known: float | None = None, run: Callable = subprocess.run,
+def audio_seconds(audio: Path, known: float | None = None, run: Callable = system.run,
                   ffprobe: str | None = None) -> float | None:
     """Length of the recording: from the file (soundfile, then ffprobe), else the stored one."""
     try:
@@ -148,7 +149,7 @@ def video_argv(images: list[Path], audio: Path, out: Path, seconds: list[float],
 
 
 def prepare(entry: Entry, data_dir: Path, make_card: Callable[[Path], None],
-            run: Callable = subprocess.run, which: Callable[[str], str | None] | None = None) -> ShareKit:
+            run: Callable = system.run, which: Callable[[str], str | None] | None = None) -> ShareKit:
     """Fill ``share/L<id>/`` with the info card, copies of the attachments and the video.
 
     ``make_card(path)`` writes the PNG info card (Qt paints it). It comes first: the picture for the

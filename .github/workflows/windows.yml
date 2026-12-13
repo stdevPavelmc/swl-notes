@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Windows: tests on Windows, then the installer and the portable .zip (with hamlib and ffmpeg),
+# then both are installed and checked on clean Windows runners: --self-test, update in place,
+# uninstall (the data folder stays) and the portable mode. release.yml calls it for releases.
+name: windows
+
+on:
+  push:
+    branches: [windows_support, develop]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: Build the release files (named <version>) instead of a development build
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  test:
+    name: Tests on Windows
+    runs-on: windows-latest
+    # Until the Windows port of the test suite (docs/windows-roadmap.md, M2) is done, failures
+    # here are reported but do not block the build.
+    continue-on-error: true
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: windows/requirements.txt
+      - name: Python packages
+        run: python -m pip install -r windows/requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: build/windows/cache
+          key: windows-deps-${{ hashFiles('windows/deps.json') }}
+      - name: Bundled programs (hamlib, ffmpeg) on PATH
+        shell: bash
+        run: |
+          python windows/fetch_deps.py --out build/windows/deps --cache build/windows/cache
+          echo "$PWD/build/windows/deps/hamlib/bin" >> "$GITHUB_PATH"
+          echo "$PWD/build/windows/deps/ffmpeg/bin" >> "$GITHUB_PATH"
+      - name: Translations
+        shell: bash
+        run: |
+          mkdir -p src/swl_notes/i18n
+          for ts in translations/*.ts; do
+            pyside6-lrelease -silent "$ts" -qm "src/swl_notes/i18n/$(basename "${ts%.ts}").qm"
+          done
+      - name: hamlib on Windows
+        shell: bash
+        run: |
+          rigctl --version
+          rigctl -l | head -n 5
+      - name: Self-test from source
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m swl_notes --self-test self-test-source.json && status=0 || status=$?
+          cat self-test-source.json
+          exit "$status"
+      - name: Test suite
+        env:
+          PYTHONPATH: src
+        run: python -m pytest -q -p no:cacheprovider -ra tests
+
+  build:
+    name: Build installer and portable .zip
+    runs-on: windows-latest
+    outputs:
+      label: ${{ steps.label.outputs.label }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: windows/requirements.txt
+      - name: Python packages
+        run: python -m pip install -r windows/requirements.txt
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and
+              -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+      - uses: actions/cache@v4
+        with:
+          path: build/windows/cache
+          key: windows-deps-${{ hashFiles('windows/deps.json') }}
+      - id: label
+        name: Version label
+        shell: bash
+        run: |
+          version=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' src/swl_notes/__init__.py)
+          if [ "${{ inputs.release }}" = "true" ]; then
+            label="$version"
+          else
+            label="${version}-dev${{ github.run_number }}+g${GITHUB_SHA::7}"
+          fi
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+          echo "Building $label"
+      - name: Build
+        run: python windows/build.py --label "${{ steps.label.outputs.label }}" --build-number ${{ github.run_number }}
+      - name: Sizes
+        shell: bash
+        run: |
+          ls -l build/windows/out
+          du -sh build/windows/dist/swl-notes build/windows/dist/swl-notes/* | sort -h | tail -n 8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swl-notes-windows-x64
+          path: build/windows/out/*
+          if-no-files-found: error
+
+  smoke:
+    name: Install and check (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      LABEL: ${{ needs.build.outputs.label }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: swl-notes-windows-x64
+          path: artifacts
+      - name: Install (per user, silent)
+        run: |
+          $setup = Get-ChildItem artifacts\*-setup.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -Wait -PassThru -ArgumentList `
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', '/NORESTART', '/LOG=install.log'
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "setup exit $($p.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\SWL Notes"
+          foreach ($f in 'swl-notes.exe', 'hamlib\bin\rigctld.exe', 'hamlib\bin\rigctl.exe',
+                         'ffmpeg\bin\ffmpeg.exe', 'unins000.exe') {
+            if (-not (Test-Path "$app\$f")) { throw "missing $f" }
+          }
+          "APP=$app" | Out-File -Append $env:GITHUB_ENV
+      - name: Self-test of the installed app
+        run: |
+          $p = Start-Process "$env:APP\swl-notes.exe" -Wait -PassThru -ArgumentList '--self-test', "$PWD\installed.json"
+          Get-Content installed.json
+          if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
+      - name: Update in place
+        run: |
+          # a file left by an "old version" must disappear, the user's data must stay
+          New-Item -ItemType File -Force "$env:APP\_internal\left-by-old-version.txt" | Out-Null
+          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\swl-notes" | Out-Null
+          Set-Content "$env:LOCALAPPDATA\swl-notes\keep-me.txt" 'user data'
+          $setup = Get-ChildItem artifacts\*-setup.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -Wait -PassThru -ArgumentList `
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', '/NORESTART', '/CLOSEAPPLICATIONS', '/LOG=update.log'
+          if ($p.ExitCode -ne 0) { Get-Content update.log -Tail 40; throw "update exit $($p.ExitCode)" }
+          if (Test-Path "$env:APP\_internal\left-by-old-version.txt") { throw 'old program files were kept' }
+          if (-not (Test-Path "$env:LOCALAPPDATA\swl-notes\keep-me.txt")) { throw 'the update touched the data folder' }
+          $p = Start-Process "$env:APP\swl-notes.exe" -Wait -PassThru -ArgumentList '--self-test', "$PWD\updated.json"
+          if ($p.ExitCode -ne 0) { Get-Content updated.json; throw 'self-test after the update failed' }
+      - name: Uninstall (the data folder stays)
+        run: |
+          $p = Start-Process "$env:APP\unins000.exe" -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ($p.ExitCode -ne 0) { throw "uninstall exit $($p.ExitCode)" }
+          # the uninstaller runs a copy of itself from %TEMP%: wait for it to finish
+          for ($i = 0; $i -lt 60 -and (Test-Path "$env:APP\swl-notes.exe"); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path "$env:APP\swl-notes.exe") { throw 'the program is still installed' }
+          if (-not (Test-Path "$env:LOCALAPPDATA\swl-notes\keep-me.txt")) { throw 'uninstall removed the data folder' }
+      - name: Portable .zip
+        run: |
+          $zip = Get-ChildItem artifacts\*-portable.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath portable
+          $exe = 'portable\SWL Notes\swl-notes.exe'
+          if (-not (Test-Path 'portable\SWL Notes\portable.txt')) { throw 'portable.txt missing' }
+          $p = Start-Process $exe -Wait -PassThru -ArgumentList '--self-test', "$PWD\portable.json"
+          Get-Content portable.json
+          if ($p.ExitCode -ne 0) { throw "portable self-test failed ($($p.ExitCode))" }
+          $data = (Get-Content portable.json | ConvertFrom-Json).checks | Where-Object name -eq 'data_folder'
+          if ($data.detail -notlike '*(portable)*') { throw "portable data folder not used: $($data.detail)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: self-test-${{ matrix.os }}
+          path: |
+            *.json
+            *.log

@@ -8,6 +8,7 @@ import socket
 import subprocess
 import time
 
+from swl_notes import system
 from swl_notes.cat.config import RadioCatConfig
 
 
@@ -65,7 +66,7 @@ class RigctldProcess:
         self.stop()
         self.port = free_tcp_port(self.host)
         argv = rigctld_command(self.cfg, self.port, self.host)
-        self._proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self._proc = system.popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         deadline = time.monotonic() + ready_timeout_s
         while time.monotonic() < deadline:
             if self._proc.poll() is not None:

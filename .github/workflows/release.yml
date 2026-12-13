@@ -53,9 +53,16 @@ jobs:
           path: dist/*.deb
           if-no-files-found: error
 
+  windows:
+    name: Windows installer and portable .zip
+    needs: version
+    uses: ./.github/workflows/windows.yml
+    with:
+      release: true
+
   draft:
     name: Draft release
-    needs: [version, build]
+    needs: [version, build, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -92,6 +99,16 @@ jobs:
             echo '```sh'
             echo "sudo apt install ./swl-notes_${VERSION}_all.deb"
             echo '```'
+            echo
+            echo "Windows 10/11 x64, hamlib and ffmpeg included:"
+            echo
+            echo "- \`swl-notes-${VERSION}-windows-x64-setup.exe\`: installs for your user (no administrator"
+            echo "  rights); running a newer one over it updates SWL Notes in place and keeps your data."
+            echo "- \`swl-notes-${VERSION}-windows-x64-portable.zip\`: unzip anywhere (a USB stick too); the"
+            echo "  data folder is \`SWL Notes\\data\`. To update it, unzip the new version over it."
+            echo
+            echo "The Windows files are not signed yet: Windows SmartScreen may warn the first time"
+            echo "(More info → Run anyway)."
             if [ -n "$previous" ]; then
               echo
               echo "### Commits since $previous"
@@ -107,8 +124,10 @@ jobs:
           mkdir -p upload
           cp "artifacts/swl-notes-$VERSION-amd64/swl-notes_${VERSION}_all.deb" upload/
           # the same Architecture: all package was built and tested on arm64 too
+          cp "artifacts/swl-notes-windows-x64/swl-notes-${VERSION}-windows-x64-setup.exe" \
+             "artifacts/swl-notes-windows-x64/swl-notes-${VERSION}-windows-x64-portable.zip" upload/
           ls -l artifacts/*/
-          (cd upload && sha256sum ./*.deb > SHA256SUMS)
+          (cd upload && sha256sum ./*.deb ./*.exe ./*.zip > SHA256SUMS)
           cat upload/SHA256SUMS
       - name: Create or refresh the draft
         run: |

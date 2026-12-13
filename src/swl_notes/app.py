@@ -16,6 +16,7 @@ from swl_notes import __version__
 from swl_notes.db import Store, open_database
 from swl_notes.domain.sessions import SessionService
 from swl_notes.paths import DB_NAME, ensure_data_dir, resolve_data_dir
+from swl_notes.system import add_bundled_tools_to_path
 
 APP_NAME = "SWL Notes"
 APP_ID = "swl-notes"
@@ -90,16 +91,22 @@ def create_application(argv: list[str]) -> QApplication:
 
 
 def app_icon():
-    """The installed theme icon; from a source checkout, ``data/swl-notes.svg``."""
+    """The installed theme icon; else ``data/swl-notes.svg`` of a source checkout or the Windows build."""
     from PySide6.QtGui import QIcon
 
-    source = Path(__file__).resolve().parents[2] / "data" / "swl-notes.svg"
-    return QIcon.fromTheme(APP_ID, QIcon(str(source)) if source.is_file() else QIcon())
+    roots = [Path(__file__).resolve().parents[2]]
+    if hasattr(sys, "_MEIPASS"):  # PyInstaller build: data files are unpacked there
+        roots.insert(0, Path(sys._MEIPASS))
+    source = next((r / "data" / "swl-notes.svg" for r in roots if (r / "data" / "swl-notes.svg").is_file()), None)
+    return QIcon.fromTheme(APP_ID, QIcon(str(source)) if source else QIcon())
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=APP_ID, description="Shortwave listening logbook.")
-    parser.add_argument("--data-dir", help="portable data folder (default: $SWL_NOTES_DIR or ~/.local/share/swl-notes)")
+    parser.add_argument("--data-dir", help="portable data folder (default: $SWL_NOTES_DIR, else "
+                        "~/.local/share/swl-notes or %%LOCALAPPDATA%%\\swl-notes on Windows)")
+    parser.add_argument("--self-test", metavar="REPORT", help="check this installation (database, "
+                        "translations, audio, hamlib, ffmpeg), write a JSON report and exit")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args, _qt_args = parser.parse_known_args(argv[1:])  # Qt options (-style, …) pass through
     return args
@@ -107,8 +114,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
+    for stream in ("stdout", "stderr"):  # a windowed Windows build has none: printing must not crash
+        if getattr(sys, stream) is None:
+            setattr(sys, stream, open(os.devnull, "w", encoding="utf-8"))  # noqa: SIM115
+    add_bundled_tools_to_path()  # Windows build: its own hamlib and ffmpeg
     args = parse_args(argv)
     app = create_application(argv)
+    if args.self_test:
+        from swl_notes.selftest import run_self_test
+
+        return run_self_test(Path(args.self_test))
     data_dir = ensure_data_dir(resolve_data_dir(args.data_dir))
     conn = open_database(data_dir / DB_NAME, current_language())
     store = Store(conn)

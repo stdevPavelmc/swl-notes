@@ -10,6 +10,8 @@ import subprocess
 from dataclasses import dataclass
 from functools import lru_cache
 
+from swl_notes import system
+
 
 @dataclass(frozen=True)
 class HamlibModel:
@@ -52,7 +54,7 @@ def hamlib_models() -> tuple[HamlibModel, ...]:
     if not exe:
         return ()
     try:
-        out = subprocess.run([exe, "-l"], capture_output=True, text=True, timeout=10).stdout
+        out = system.run([exe, "-l"], capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return ()
     return tuple(parse_rigctl_list(out))

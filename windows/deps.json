@@ -1,0 +1,23 @@
+{
+  "_comment": "Third-party programs bundled in the Windows build. Bumping one is a PATCH version. sha256: pinned hash of the archive (empty: checked against the upstream checksum file when there is one, and printed so it can be pinned).",
+  "hamlib": {
+    "version": "4.7.2",
+    "url": "https://github.com/Hamlib/Hamlib/releases/download/4.7.2/hamlib-w64-4.7.2.zip",
+    "sha256": "",
+    "checksums": "",
+    "need": ["rigctld.exe", "rigctl.exe"],
+    "copy": "folder",
+    "source": "https://github.com/Hamlib/Hamlib/releases/tag/4.7.2",
+    "license": "Hamlib: LGPL-2.1-or-later (library), GPL-2.0-or-later (rigctl, rigctld)"
+  },
+  "ffmpeg": {
+    "version": "8.1",
+    "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-8.1.zip",
+    "sha256": "",
+    "checksums": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256",
+    "need": ["ffmpeg.exe", "ffprobe.exe"],
+    "copy": "need",
+    "source": "https://ffmpeg.org/download.html#releases (build scripts: https://github.com/BtbN/FFmpeg-Builds)",
+    "license": "FFmpeg built with GPL libraries (x264, x265…): GPL-3.0-or-later"
+  }
+}

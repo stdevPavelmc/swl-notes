@@ -1360,12 +1360,12 @@ class MainWindow(QMainWindow):
             self.restart_application()
 
     def restart_application(self) -> None:
-        import sys
-
         from PySide6.QtCore import QProcess
 
+        from swl_notes.system import restart_argv
+
         self.close()
-        QProcess.startDetached(sys.executable, sys.orig_argv[1:])
+        QProcess.startDetached(*restart_argv())
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         if not self.confirm_leave():

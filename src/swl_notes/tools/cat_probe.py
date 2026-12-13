@@ -20,10 +20,10 @@ import argparse
 import math
 import shutil
 import statistics
-import subprocess
 import sys
 import time
 
+from swl_notes import system
 from swl_notes.cat import CatBackend, RadioCatConfig, RigctldClient, RigctldProcess, RigError, format_s_meter
 
 
@@ -32,7 +32,7 @@ def list_models(pattern: str) -> int:
     if not exe:
         print("rigctl not found: install libhamlib-utils", file=sys.stderr)
         return 1
-    out = subprocess.run([exe, "-l"], capture_output=True, text=True, check=False).stdout
+    out = system.run([exe, "-l"], capture_output=True, text=True, check=False).stdout
     lines = out.splitlines()
     header, rows = lines[:1], [ln for ln in lines[1:] if pattern.lower() in ln.lower()]
     print("\n".join(header + rows) if rows else f"No hamlib model matches '{pattern}'.")

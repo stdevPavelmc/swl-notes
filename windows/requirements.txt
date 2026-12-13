@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Python packages for the Windows build and its tests (the Debian package uses the distribution's).
+PySide6>=6.8,<7
+numpy>=2.0
+soundfile>=0.12
+pyenchant>=3.2
+pytest>=8.0
+pyinstaller>=6.10
