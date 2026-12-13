@@ -1,14 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Windows: tests on Windows, then the installer and the portable .zip (with hamlib and ffmpeg),
 # then both are installed and checked on clean Windows runners: --self-test, update in place,
-# uninstall (the data folder stays) and the portable mode. release.yml calls it for releases.
+# uninstall (the data folder stays) and the portable mode. develop.yml calls it for development
+# builds (next to the .deb) and release.yml for releases; it can also be run by hand.
 name: windows
 
 on:
-  push:
-    branches: [windows_support, develop]
-  pull_request:
-    branches: [develop, main]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -123,7 +120,7 @@ jobs:
           du -sh build/windows/dist/swl-notes build/windows/dist/swl-notes/* | sort -h | tail -n 8
       - uses: actions/upload-artifact@v4
         with:
-          name: swl-notes-windows-x64
+          name: swl-notes-${{ steps.label.outputs.label }}-windows-x64
           path: build/windows/out/*
           if-no-files-found: error
 
@@ -143,7 +140,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: swl-notes-windows-x64
+          name: swl-notes-${{ needs.build.outputs.label }}-windows-x64
           path: artifacts
       - name: Install (per user, silent)
         run: |

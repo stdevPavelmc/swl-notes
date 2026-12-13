@@ -133,10 +133,10 @@ All work happens on the `develop` branch; `main` only receives finished versions
 to `develop`. Versions follow [Semantic Versioning](https://semver.org) and every change is noted
 in [CHANGELOG.md](CHANGELOG.md) under *Unreleased*; [AGENTS.md](AGENTS.md) has the details.
 
-- **develop** (GitHub Actions): lint, tests and a development package
-  `swl-notes_<version>~dev<n>+g<commit>_all.deb` as a build artifact.
-- **Windows** (pushes and pull requests): tests on Windows, the installer and portable `.zip`,
-  then install, `--self-test`, update in place, uninstall and portable checks on clean Windows.
+- **develop** (GitHub Actions, every push and pull request): lint and tests on Linux and Windows,
+  then three build artifacts: the development package `swl-notes_<version>~dev<n>+g<commit>_all.deb`
+  and the Windows installer and portable `.zip` (installed, updated, uninstalled and run with
+  `--self-test` on clean Windows first).
 - **main**: the package is built and tested on amd64 and arm64, the Windows files are built and
   checked, and a draft release `v<version>` is prepared with the `.deb`, the Windows setup and
   `.zip`, their checksums and the changes since the previous version.

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Development: every push to develop (and every pull request) is linted, tested and built into a
-# development package, <version>~dev<run>+g<commit>, kept as an amd64 artifact.
+# Development: every push to develop (and every pull request) is linted, tested and built. One run
+# leaves three artifacts, named after <version>-dev<run>+g<commit>: the Debian package (amd64,
+# <version>~dev…), and the Windows installer and portable .zip (windows.yml, checked on Windows).
 name: develop
 
 on:
@@ -27,9 +28,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Ruff (pyflakes, pycodestyle, import order)
-        run: pipx run "ruff~=0.17" check --output-format=github src tests
+        run: pipx run "ruff~=0.17" check --output-format=github src tests windows docker
       - name: Byte-compile
-        run: python -m compileall -q src tests
+        run: python -m compileall -q src tests windows docker
       - name: Spanish translation complete
         run: |
           if grep -q 'type="unfinished"' translations/*.ts; then
@@ -55,3 +56,8 @@ jobs:
           path: dist/*.deb
           if-no-files-found: error
           retention-days: 30
+
+  windows:
+    name: Windows
+    needs: lint
+    uses: ./.github/workflows/windows.yml

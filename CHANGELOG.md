@@ -107,7 +107,8 @@ fixes.
 - Project skeleton, empty main window, Spanish translation pipeline and Debian packaging
   built in Docker.
 
-[Unreleased]: https://github.com/stdevPavelmc/swl-notes/compare/v1.2.0...develop
+[Unreleased]: https://github.com/stdevPavelmc/swl-notes/compare/v2.0.0...develop
+[2.0.0]: https://github.com/stdevPavelmc/swl-notes/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/stdevPavelmc/swl-notes/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/stdevPavelmc/swl-notes/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/stdevPavelmc/swl-notes/compare/v0.1.0...v1.0.0

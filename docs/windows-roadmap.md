@@ -121,8 +121,8 @@ the Windows build and installer (M4) bumps to **2.0.0**.
    `AppVersion`, keeping `__init__.py` as the single source.
 
 ### M5 — Release pipeline (size: S) — done, to be proven on GitHub
-1. `windows.yml` (push to `windows_support`/`develop`, pull requests, by hand, and called by
-   `release.yml`): tests on Windows, build, then on clean Windows Server 2022 and 2025 runners:
+1. `windows.yml` (called by `develop.yml` on every push to `develop` and pull request, by
+   `release.yml` on `main`, or run by hand): tests on Windows, build, then on clean Windows Server 2022 and 2025 runners:
    silent install → `--self-test` → update in place over it (a stale program file must vanish,
    the data folder must stay) → `--self-test` → uninstall (data folder stays) → portable `.zip`
    `--self-test` (must use `SWL Notes\data`).

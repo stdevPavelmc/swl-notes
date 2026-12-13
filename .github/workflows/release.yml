@@ -124,8 +124,8 @@ jobs:
           mkdir -p upload
           cp "artifacts/swl-notes-$VERSION-amd64/swl-notes_${VERSION}_all.deb" upload/
           # the same Architecture: all package was built and tested on arm64 too
-          cp "artifacts/swl-notes-windows-x64/swl-notes-${VERSION}-windows-x64-setup.exe" \
-             "artifacts/swl-notes-windows-x64/swl-notes-${VERSION}-windows-x64-portable.zip" upload/
+          cp "artifacts/swl-notes-${VERSION}-windows-x64/swl-notes-${VERSION}-windows-x64-setup.exe" \
+             "artifacts/swl-notes-${VERSION}-windows-x64/swl-notes-${VERSION}-windows-x64-portable.zip" upload/
           ls -l artifacts/*/
           (cd upload && sha256sum ./*.deb ./*.exe ./*.zip > SHA256SUMS)
           cat upload/SHA256SUMS
