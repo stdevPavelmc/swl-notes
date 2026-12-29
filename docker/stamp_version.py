@@ -63,11 +63,11 @@ def deb_version(version: str, requested: str = "") -> str:
 
 
 def main(root: Path, requested: str = "") -> str:
-    version = read_version((root / INIT).read_text())
-    date = release_date((root / CHANGELOG).read_text(), version)
+    version = read_version((root / INIT).read_text(encoding="utf-8"))
+    date = release_date((root / CHANGELOG).read_text(encoding="utf-8"), version)
     for name, stamp in ((MANPAGE, stamp_manpage), (METAINFO, stamp_metainfo)):
         path = root / name
-        path.write_text(stamp(path.read_text(), version, date))
+        path.write_text(stamp(path.read_text(encoding="utf-8"), version, date), encoding="utf-8")
     return deb_version(version, requested)
 
 

@@ -9,6 +9,13 @@ fixes.
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-28
+
+### Fixed
+
+- Build: the version stamping script reads and writes UTF-8 on every system (it failed on Windows
+  with the new translations of the metainfo).
+
 ## [2.1.1] - 2026-12-28
 
 ### Added
@@ -128,8 +135,8 @@ fixes.
 - Project skeleton, empty main window, Spanish translation pipeline and Debian packaging
   built in Docker.
 
-[Unreleased]: https://github.com/stdevPavelmc/swl-notes/compare/v2.1.1...develop
-[2.1.1]: https://github.com/stdevPavelmc/swl-notes/compare/v2.0.0...v2.1.1
+[Unreleased]: https://github.com/stdevPavelmc/swl-notes/compare/v2.1.2...develop
+[2.1.2]: https://github.com/stdevPavelmc/swl-notes/compare/v2.0.0...v2.1.2
 [2.0.0]: https://github.com/stdevPavelmc/swl-notes/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/stdevPavelmc/swl-notes/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/stdevPavelmc/swl-notes/compare/v1.0.0...v1.1.0

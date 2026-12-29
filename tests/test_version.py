@@ -21,33 +21,33 @@ def test_version_is_semantic():
 
 
 def test_changelog_has_the_version_on_top():
-    releases = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", (ROOT / "CHANGELOG.md").read_text(), re.M)
+    releases = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
     assert releases[0] == __version__
 
 
 def test_no_version_written_by_hand_elsewhere():
     """The man page and the README take the version from the build or not at all."""
-    header = next(line for line in (ROOT / "data/swl-notes.1").read_text().splitlines() if line.startswith(".TH"))
+    header = next(line for line in (ROOT / "data/swl-notes.1").read_text(encoding="utf-8").splitlines() if line.startswith(".TH"))
     # placeholders in the repository; inside the package build the copy is already stamped
     assert header.endswith('"@DATE@" "swl-notes @VERSION@" "User Commands"') or \
         f'"swl-notes {__version__}"' in header
-    assert f"swl-notes_{__version__}" not in (ROOT / "README.md").read_text()
-    assert stamp.read_version((ROOT / "src/swl_notes/__init__.py").read_text()) == __version__
+    assert f"swl-notes_{__version__}" not in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert stamp.read_version((ROOT / "src/swl_notes/__init__.py").read_text(encoding="utf-8")) == __version__
 
 
 def test_stamp_fills_the_packaging_files(tmp_path):
     for name in (stamp.INIT, stamp.CHANGELOG, stamp.MANPAGE, stamp.METAINFO):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, tmp_path / name)
-    date = stamp.release_date((ROOT / "CHANGELOG.md").read_text(), __version__)
+    date = stamp.release_date((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), __version__)
     assert stamp.main(tmp_path) == __version__
-    man = (tmp_path / stamp.MANPAGE).read_text()
+    man = (tmp_path / stamp.MANPAGE).read_text(encoding="utf-8")
     assert "@" not in man.split("\n.SH")[0]  # no placeholder left in the header
     assert f'"swl-notes {__version__}"' in man
-    metainfo = (tmp_path / stamp.METAINFO).read_text()
+    metainfo = (tmp_path / stamp.METAINFO).read_text(encoding="utf-8")
     assert metainfo.count(f'<release version="{__version__}"') == 1
     assert stamp.main(tmp_path, f"{__version__}~dev7+gabc1234") == f"{__version__}~dev7+gabc1234"
-    assert (tmp_path / stamp.METAINFO).read_text() == metainfo  # stamping twice changes nothing
+    assert (tmp_path / stamp.METAINFO).read_text(encoding="utf-8") == metainfo  # stamping twice changes nothing
     assert date in metainfo
 
 
@@ -67,4 +67,4 @@ def test_stamp_a_new_version():
 def test_author_everywhere():
     assert "Pavel Milanes" in __author__
     for name in ("AUTHORS.md", "README.md", "data/swl-notes.1"):
-        assert "Pavel Milanes, CO7WT" in (ROOT / name).read_text(), name
+        assert "Pavel Milanes, CO7WT" in (ROOT / name).read_text(encoding="utf-8"), name
