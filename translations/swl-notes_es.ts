@@ -2705,4 +2705,60 @@ Vuelven a empezar al cambiar de frecuencia.</translation>
             <translation>{station} — {khz} kHz — {date}</translation>
         </message>
     </context>
+    <context>
+        <name>QPlatformTheme</name>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>OK</source>
+            <translation>Aceptar</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>Save</source>
+            <translation>Guardar</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>&amp;Yes</source>
+            <translation>&amp;Sí</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>&amp;No</source>
+            <translation>&amp;No</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>Close</source>
+            <translation>Cerrar</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>Cancel</source>
+            <translation>Cancelar</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>Discard</source>
+            <translation>Descartar</translation>
+        </message>
+    </context>
+    <context>
+        <name>QWizard</name>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>&lt; &amp;Back</source>
+            <translation>&lt; &amp;Atrás</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>&amp;Next &gt;</source>
+            <translation>Siguie&amp;nte &gt;</translation>
+        </message>
+        <message>
+            <location filename="../src/swl_notes/app.py" line="1" />
+            <source>Cancel</source>
+            <translation>Cancelar</translation>
+        </message>
+    </context>
 </TS>

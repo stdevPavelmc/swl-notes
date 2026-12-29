@@ -7,6 +7,17 @@
   <name>SWL Notes</name>
   <summary>Shortwave listening logbook</summary>
   <summary xml:lang="es">Registro de escuchas de onda corta</summary>
+  <summary xml:lang="ar">سجل الاستماع إلى الموجات القصيرة</summary>
+  <summary xml:lang="bn">শর্টওয়েভ শোনার লগবুক</summary>
+  <summary xml:lang="de">Logbuch für Kurzwellenhörer</summary>
+  <summary xml:lang="fr">Journal d'écoute en ondes courtes</summary>
+  <summary xml:lang="hi">शॉर्टवेव लिसनिंग लॉगबुक</summary>
+  <summary xml:lang="id">Buku catatan penyimakan gelombang pendek</summary>
+  <summary xml:lang="it">Registro di ascolto delle onde corte</summary>
+  <summary xml:lang="pt">Diário de escuta de ondas curtas</summary>
+  <summary xml:lang="ru">Журнал коротковолнового радиоприёма</summary>
+  <summary xml:lang="ur">شارٹ ویو سماعت کی لاگ بک</summary>
+  <summary xml:lang="zh">短波收听日志</summary>
   <developer id="io.github.stdevpavelmc">
     <name>Pavel Milanes (CO7WT)</name>
   </developer>

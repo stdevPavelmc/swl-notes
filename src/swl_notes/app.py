@@ -9,7 +9,7 @@ import sys
 from importlib import resources
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QTimer, QTranslator
+from PySide6.QtCore import QT_TRANSLATE_NOOP, QLibraryInfo, QLocale, QTimer, QTranslator
 from PySide6.QtWidgets import QApplication
 
 from swl_notes import __version__
@@ -21,6 +21,21 @@ from swl_notes.system import add_bundled_tools_to_path
 APP_NAME = "SWL Notes"
 APP_ID = "swl-notes"
 DEFAULT_LANGUAGE = "en"
+
+# Qt has no translation of its own for some of our languages (Hindi, Bengali, Indonesian, Urdu): the
+# buttons of its standard dialogs come from our files there. Where Qt has one, Qt's wins.
+QT_BUTTONS = (
+    QT_TRANSLATE_NOOP("QPlatformTheme", "OK"),
+    QT_TRANSLATE_NOOP("QPlatformTheme", "Save"),
+    QT_TRANSLATE_NOOP("QPlatformTheme", "&Yes"),
+    QT_TRANSLATE_NOOP("QPlatformTheme", "&No"),
+    QT_TRANSLATE_NOOP("QPlatformTheme", "Close"),
+    QT_TRANSLATE_NOOP("QPlatformTheme", "Cancel"),
+    QT_TRANSLATE_NOOP("QPlatformTheme", "Discard"),
+    QT_TRANSLATE_NOOP("QWizard", "< &Back"),
+    QT_TRANSLATE_NOOP("QWizard", "&Next >"),
+    QT_TRANSLATE_NOOP("QWizard", "Cancel"),
+)
 
 # Keeps translators alive for the lifetime of the application.
 _translators: list[QTranslator] = []
@@ -39,10 +54,12 @@ def available_languages() -> list[str]:
 
 
 def install_translations(app: QApplication, language: str) -> bool:
-    """Install the app and Qt translators for ``language``. Returns True if the app one loaded."""
+    """Install the app and Qt translators for ``language`` and its text direction (right to left in
+    Arabic and Urdu). Returns True if the app one loaded."""
     for translator in _translators:
         app.removeTranslator(translator)
     _translators.clear()
+    app.setLayoutDirection(QLocale(language).textDirection())
     if language == DEFAULT_LANGUAGE:
         return True
 

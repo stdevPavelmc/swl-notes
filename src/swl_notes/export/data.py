@@ -35,6 +35,11 @@ class Location:
     city: str = ""
     grid: str = ""
 
+    @property
+    def place(self) -> str:
+        """``Camagüey, Cuba``: the city and country that are filled in, "" if neither is."""
+        return ", ".join(p.strip() for p in (self.city, self.country) if p.strip())
+
 
 @dataclass
 class Entry:

@@ -31,8 +31,7 @@ FFMPEG_TIMEOUT_S = 180
 
 
 def _place(entry: Entry) -> str:
-    loc = entry.location
-    return ", ".join(p for p in (loc.city, loc.country) if p.strip()) if loc else ""
+    return entry.location.place if entry.location else ""
 
 
 def post_title(entry: Entry, station_name: str = "") -> str:

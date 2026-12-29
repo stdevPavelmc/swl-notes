@@ -31,10 +31,10 @@ jobs:
         run: pipx run "ruff~=0.17" check --output-format=github src tests windows docker
       - name: Byte-compile
         run: python -m compileall -q src tests windows docker
-      - name: Spanish translation complete
+      - name: Translations complete
         run: |
           if grep -q 'type="unfinished"' translations/*.ts; then
-            echo "::error file=translations/swl-notes_es.ts::untranslated strings (run make i18n and translate them)"
+            echo "::error::untranslated strings in translations/*.ts (run make i18n and translate them)"
             exit 1
           fi
 

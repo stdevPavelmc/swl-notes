@@ -75,8 +75,9 @@ Never remove or reorder existing entries. Do not add tools or AI agents as autho
   `windows/deps.json` pins Hamlib, ffmpeg and the Spanish dictionary (bumping one is a PATCH).
   `.github/workflows/windows.yml` tests, builds, installs and runs `--self-test` on clean Windows;
   it must stay green. Platform-specific code goes through `src/swl_notes/system.py`.
-- Translations: `make i18n`, translate every `type="unfinished"` entry in
-  `translations/swl-notes_es.ts`, then `make src/swl_notes/i18n/swl-notes_es.qm`.
+- Translations: `make i18n`, translate every `type="unfinished"` entry in **all** the
+  `translations/*.ts`, then `make qm`. The Human Text export has its own texts in
+  `src/swl_notes/export/human_texts.py`; `tests/test_translations.py` checks that all is complete.
 
 ## Rules
 
@@ -84,4 +85,5 @@ Never remove or reorder existing entries. Do not add tools or AI agents as autho
 - CAT is receive only: never send PTT or any transmit command.
 - Nothing is ever sent or posted by the program: email and social networks open drafts.
 - Database migrations are idempotent, run in a transaction and bump the schema version.
-- Every user-visible string goes through `tr()` and gets its Spanish translation.
+- Every user-visible string goes through `tr()` and gets its translation in every language of
+  `translations/`.

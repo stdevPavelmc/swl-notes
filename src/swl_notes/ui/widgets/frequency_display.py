@@ -160,6 +160,7 @@ class FrequencyDisplay(QWidget):
     # -- painting ------------------------------------------------------------------
     def paintEvent(self, _event) -> None:  # noqa: N802
         painter = QPainter(self)
+        painter.setLayoutDirection(Qt.LayoutDirection.LeftToRight)  # "+20", not "20+", in Arabic and Urdu
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.fillRect(self.rect(), BACKGROUND)
         text = f"{self._value:0{DIGITS}d}"

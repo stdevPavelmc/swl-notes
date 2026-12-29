@@ -2,7 +2,8 @@
 
 Shortwave listening (SWL) logbook for Linux and Windows. Log what you hear, when (always UTC) and how:
 station, mode, language, S-meter and SINPO, with comments, FLAC recordings, screenshots and any
-other file. Interface in English and Spanish.
+other file. Interface in 13 languages: English, Spanish, Arabic, Bengali, Chinese (Simplified),
+French, German, Hindi, Indonesian, Italian, Portuguese, Russian and Urdu.
 
 ## Features
 
@@ -47,6 +48,9 @@ One package for amd64 and arm64. hamlib's `rigctld` comes with it, as a dependen
 is in the [wiki](https://github.com/stdevPavelmc/swl-notes/wiki).
 
 ## Install (Windows 10/11, x64)
+
+Proven in real use: it works the same as the Linux version (only recording GQRX's own output, which
+needs PipeWire, is Linux only).
 
 From the same [releases](https://github.com/stdevPavelmc/swl-notes/releases) page:
 

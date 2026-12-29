@@ -9,6 +9,27 @@ fixes.
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-28
+
+### Added
+
+- Interface, Human Text export and application menu entry in eleven more languages: **Arabic, Bengali,
+  Chinese (Simplified), French, German, Hindi, Indonesian, Italian, Portuguese, Russian and
+  Urdu**. Choose one in ⚙ → Listener → *Interface language*; the first run uses the system's
+  language, or English if it has no translation. Arabic and Urdu are laid out from right to left.
+- Spell checking also uses the dictionary of the interface language if it is installed. Without
+  one, comments in that language are not marked as misspelled.
+- Human Text export: the first line of each session ends with the city and country of its
+  location: "RX session for December 29, 2026 from 0146 UTC, from Camagüey, Cuba".
+- SINPO boxes: Backspace in an empty box goes back to the box on its left, with its digit selected.
+
+### Changed
+
+- Human Text export in Spanish: the first line says "a partir de las 0146 UTC" instead of
+  "desde las 0146 UTC".
+- SINPO boxes: entering a box that has a digit selects it, so typing a new one replaces it.
+- Documentation: the Windows version is proven in real use and works the same as the Linux one.
+
 ## [2.0.0] - 2026-12-13
 
 ### Added

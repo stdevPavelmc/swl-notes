@@ -4,9 +4,10 @@ Branch: `windows_support` (from `main` at 1.2.0). Goal: a Windows 10/11 x64 inst
 that bundles the latest stable **Hamlib** so the app starts and manages its own `rigctld` for CAT,
 exactly as it does on Linux today, with no extra installs for the user.
 
-Status (2026-12-13): **2.0.0 ready on `windows_support`**: M1–M5 done and green on GitHub
-Actions (tests on Windows, build, install/update/uninstall/portable checks on Windows Server 2022
-and 2025). Left: the manual tests below on a real Windows PC with a radio, then M6.
+Status (2026-12-28): **2.0.0 released; proven in real use, it works the same as the Linux version**
+(except recording GQRX's own output, which needs PipeWire). M1–M5 done and green on GitHub Actions
+(tests on Windows, build, install/update/uninstall/portable checks on Windows Server 2022 and
+2025). Left: M6.
 
 ## Done so far
 
@@ -120,7 +121,7 @@ the Windows build and installer (M4) bumps to **2.0.0**.
 5. Version stamping: `stamp_version.py` also writes the Windows version resource and the Inno
    `AppVersion`, keeping `__init__.py` as the single source.
 
-### M5 — Release pipeline (size: S) — done, to be proven on GitHub
+### M5 — Release pipeline (size: S) — done
 1. `windows.yml` (called by `develop.yml` on every push to `develop` and pull request, by
    `release.yml` on `main`, or run by hand): tests on Windows, build, then on clean Windows Server 2022 and 2025 runners:
    silent install → `--self-test` → update in place over it (a stale program file must vanish,
@@ -182,7 +183,6 @@ the Windows build and installer (M4) bumps to **2.0.0**.
 | Installer size (PySide6 + ffmpeg + hamlib) | the build job prints the sizes; drop unused Qt modules in PyInstaller if needed |
 | USB-serial driver problems | wiki page per common radio interface; the "Test CAT" button shows rigctld's error |
 | Files locked by other programs | retry helpers (M1), stop playback before file operations |
-| No Windows tester on hand | CI smoke test + a Windows VM; ask for testers in the release notes |
 
 ## Sources
 

@@ -11,6 +11,17 @@ from pathlib import Path
 DEFAULT_ANTENNAS = {
     "en": ("Built-in telescopic", "Long wire"),
     "es": ("Telescópica integrada", "Hilo largo"),
+    "ar": ("تلسكوبي مدمج", "سلك طويل"),
+    "bn": ("বিল্ট-ইন টেলিস্কোপিক", "লম্বা তার"),
+    "de": ("Eingebaute Teleskopantenne", "Langdraht"),
+    "fr": ("Télescopique intégrée", "Long fil"),
+    "hi": ("बिल्ट-इन टेलीस्कोपिक", "लॉन्ग वायर"),
+    "id": ("Teleskopik bawaan", "Kawat panjang"),
+    "it": ("Telescopica integrata", "Filo lungo"),
+    "pt": ("Telescópica embutida", "Fio longo"),
+    "ru": ("Встроенная телескопическая", "Длинный провод"),
+    "ur": ("بلٹ ان ٹیلی اسکوپک", "لمبی تار"),
+    "zh": ("内置拉杆天线", "长线天线"),
 }
 
 DEFAULT_SETTINGS = {

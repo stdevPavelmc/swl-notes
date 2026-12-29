@@ -267,7 +267,10 @@ class ModeCombo(EditableCombo):
 
 class SinpoField(QWidget):
     """S I N P digits typed by the listener; O (overall) is always the lowest of the four, computed
-    and shown in grey. ⓘ shows the ITU-R table and the S-meter levels for S. Optional."""
+    and shown in grey. ⓘ shows the ITU-R table and the S-meter levels for S. Optional.
+
+    Entering a box selects its digit, so typing replaces it; Backspace in an empty box goes back to
+    the box on its left."""
 
     changed = Signal()
     LETTERS = "SINPO"
@@ -275,6 +278,7 @@ class SinpoField(QWidget):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
+        self.setLayoutDirection(Qt.LayoutDirection.LeftToRight)  # S I N P O, also in Arabic and Urdu
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
@@ -365,6 +369,10 @@ class SinpoField(QWidget):
             kind = event.type()
             if kind == QEvent.Type.FocusIn:
                 self.show_hint(index)
+                obj.selectAll()
+            elif kind == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton:
+                # The click has just placed the cursor: select again once Qt has handled it.
+                QTimer.singleShot(0, obj, lambda: obj.selectAll() if obj.hasFocus() else None)
             elif kind == QEvent.Type.FocusOut:
                 if self.hint_index == index:
                     self.hide_hint()
@@ -373,6 +381,10 @@ class SinpoField(QWidget):
                 return True
             elif kind == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape and self.hint.isVisible():
                 self.hide_hint()
+                return True
+            elif (kind == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Backspace and index > 0
+                  and not obj.text() and not obj.isReadOnly()):
+                self._go_to(index - 1)
                 return True
         return super().eventFilter(obj, event)
 
@@ -418,14 +430,17 @@ class SinpoField(QWidget):
         box.exec()
 
     # -- digits -------------------------------------------------------------------------
+    def _go_to(self, index: int) -> None:
+        self.boxes[index].setFocus()
+        self.boxes[index].selectAll()
+
     def _typed(self, index: int, text: str) -> None:
         if index == 0:
             self._style_s(suggested=False)
         if self.hint_index == index and self.hint.isVisible():
             self.hint.setText(self.hint_html(index))
         if text and index < self.O_INDEX - 1:
-            self.boxes[index + 1].setFocus()
-            self.boxes[index + 1].selectAll()
+            self._go_to(index + 1)
         self._update_overall()
         self.changed.emit()
 

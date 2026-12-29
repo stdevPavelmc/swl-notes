@@ -7,5 +7,5 @@
 - [ ] Tests pass (`make test` or the develop workflow)
 - [ ] `CHANGELOG.md`: the change is under `## [Unreleased]`
 - [ ] `IDEA.md` updated if the behaviour or the design changed
-- [ ] New user-visible strings translated in `translations/swl-notes_es.ts`
+- [ ] New user-visible strings translated in every `translations/*.ts`
 - [ ] Add yourself to `AUTHORS.md` under Contributors (or the maintainer will when merging)

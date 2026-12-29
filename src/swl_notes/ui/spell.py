@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Comments editor with Spanish + English spell checking at the same time (IDEA.md §4.8).
+"""Comments editor with Spanish + English spell checking at the same time (IDEA.md §4.8), plus
+the interface language when its dictionary is installed.
 
 A word is correct if any dictionary knows it, or it is in the personal word list, which is
 kept in the portable data folder (``dictionary.txt``) so it travels with the log.
@@ -25,29 +26,41 @@ except ImportError:  # spell checking is optional
 WORD_RE = QRegularExpression(r"\b[\p{L}][\p{L}'’]*\b")
 
 
+OTHER_SCRIPTS = ("ar", "bn", "hi", "ru", "ur", "zh")  # interface languages not in the Latin alphabet
+
+
 def _pick(prefix: str, preferred: list[str]) -> str | None:
     available = enchant.list_languages() if enchant else []
     for tag in preferred:
         if tag in available:
             return tag
     for tag in sorted(available):
-        if tag.startswith(prefix + "_"):
+        if tag == prefix or tag.startswith(prefix + "_"):
             return tag
     return None
 
 
-def default_languages() -> list[str]:
-    """Spanish (the system's variant if it is Spanish, else es_ES) and English (en_US)."""
+def default_languages(ui_language: str = "en") -> list[str]:
+    """Spanish (the system's variant if it is Spanish, else es_ES), English (en_US) and the interface
+    language. Empty (no checking) if that one uses the Latin alphabet and has no dictionary: every
+    word of a comment written in it would be marked."""
     # Qt names the locale es_ES on every system (Windows' own name would be Spanish_Spain)
     system = QLocale.system().name()
     es = _pick("es", ([system] if system.startswith("es_") else []) + ["es_ES"])
     en = _pick("en", ([system] if system.startswith("en_") else []) + ["en_US"])
-    return [tag for tag in (es, en) if tag]
+    if ui_language in ("es", "en"):
+        return [tag for tag in (es, en) if tag]
+    own = _pick(ui_language, [system] if system.startswith(ui_language) else [])
+    if own is None and ui_language not in OTHER_SCRIPTS:
+        return []
+    return [tag for tag in (es, en, own) if tag]
 
 
 class SpellChecker:
-    def __init__(self, personal_path: Path | None = None, languages: list[str] | None = None) -> None:
-        self.languages = languages if languages is not None else default_languages()
+    def __init__(self, personal_path: Path | None = None, languages: list[str] | None = None,
+                 ui_language: str = "en") -> None:
+        self.languages = languages if languages is not None else default_languages(ui_language)
+        self.latin_only = not any(tag.split("_")[0] in OTHER_SCRIPTS for tag in self.languages)
         self.dicts = [enchant.Dict(tag) for tag in self.languages] if enchant else []
         self.personal_path = personal_path
         self.personal: set[str] = set()
@@ -66,6 +79,8 @@ class SpellChecker:
         word = word.replace("’", "'")
         if self.ignorable(word) or word in self.personal or word.lower() in self.personal:
             return True
+        if self.latin_only and any(c.isalpha() and c > "\u024f" for c in word):
+            return True  # Cyrillic, Arabic, Chinese…: no dictionary to check it with
         return not self.dicts or any(d.check(word) for d in self.dicts)
 
     def suggest(self, word: str, limit: int = 8) -> list[str]:

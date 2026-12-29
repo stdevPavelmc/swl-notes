@@ -5,9 +5,10 @@ import os
 import shutil
 import time
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QCoreApplication, QLocale
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from swl_notes.db import Store, open_database
@@ -229,6 +230,9 @@ def test_resolve_language(monkeypatch):
     assert app.resolve_language("es") == "es"
     assert app.resolve_language("fr") == "en"
     assert app.resolve_language(None) == "en"
+    for system, expected in (("es_CU", "es"), ("sv_SE", "en"), ("C", "en")):  # no translation: English
+        monkeypatch.setattr(app, "QLocale", SimpleNamespace(system=lambda name=system: QLocale(name)))
+        assert app.resolve_language("auto") == app.current_language() == expected
     monkeypatch.setenv("SWL_NOTES_LANG", "es")
     assert app.resolve_language("en") == "es"
 

@@ -181,6 +181,7 @@ class ListeningPanel(QWidget):
         self.mode_badge = QLabel()
         led_panel = QFrame()
         led_panel.setObjectName("ledPanel")
+        led_panel.setLayoutDirection(Qt.LayoutDirection.LeftToRight)  # digits and scale, also in Arabic and Urdu
         led_panel.setStyleSheet(
             "#ledPanel { background: #050805; border-radius: 6px; }"
             "#ledPanel QLabel { color: #3dff5a; border: 1px solid #1f5a2a; border-radius: 3px;"
@@ -211,6 +212,7 @@ class ListeningPanel(QWidget):
         display_row.addWidget(self.play_button)
         freq_row = QVBoxLayout()
         self.dial = BandDial()  # IDEA.md §4.3: above the LED display
+        self.dial.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         freq_row.addWidget(self.dial)
         freq_row.addLayout(display_row)
         self.smeter.levelsChanged.connect(self._on_levels)

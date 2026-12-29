@@ -150,6 +150,7 @@ class SMeter(QWidget):
     # -- painting ------------------------------------------------------------------
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
+        p.setLayoutDirection(Qt.LayoutDirection.LeftToRight)  # "+20", not "20+", in Arabic and Urdu
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.fillRect(self.rect(), FACE)
         glow = QRadialGradient(self.width() / 2, self.height() * 1.4, self.width() * 0.75)

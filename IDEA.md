@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Estado** | Diseño cerrado y mockup aprobado. **Fases 0 a 9 terminadas**: versión 1.0.0, en inglés y en español. |
-| **Versión del documento** | 45 (2026-12-12) |
+| **Versión del documento** | 46 (2026-12-28) |
 | **Siguiente paso** | Probar la 1.0.0 en uso real |
 | **Referencia visual** | [`mockup/`](mockup/): [main.png](mockup/main.png), [config.png](mockup/config.png), [export.png](mockup/export.png) |
 
@@ -83,7 +83,7 @@ Principios que guían el diseño:
 | Adjuntos | Grabación FLAC a 24 kHz (máx. 2:00 por defecto), reproducción, imágenes y cualquier archivo (pegar o arrastrar) | §4.9, §7.3 |
 | Configuración | Radioescucha, perfiles, radios, antenas, audio y general | §4.10 |
 | Apariencia | Tema: seguir el sistema, claro u oscuro | §4.11 |
-| Idiomas | Interfaz en inglés, con traducción al español y preparada para más | §4.12 |
+| Idiomas | Interfaz en 13 idiomas: inglés, español y once más; preparada para otros | §4.12 |
 | Exportación | CSV, ADIF (`.adi` / `.adx`) y Human Text; copia al portapapeles | §6 |
 | Datos | Carpeta portable con SQLite y `multimedia/`; copia de seguridad en `.zip` | §8 |
 | Instalación | `make && sudo make install` mediante Docker y `.deb` | §9 |
@@ -307,6 +307,9 @@ Niveles: **Año › Mes › Sesión › Banda › Frecuencia**.
   y no se puede editar. Una escucha guardada antes de esta regla se muestra tal como se guardó, y
   O se recalcula en cuanto se cambia un dígito.
 - Es **opcional**: se puede guardar sin rellenarlo; si se rellena, hacen falta S, I, N y P.
+- **Teclado**: al entrar en una casilla con dígito (teclado o ratón) este queda seleccionado, y
+  escribir otro lo reemplaza. **Retroceso** borra el dígito; en una casilla ya vacía pasa a la de su
+  izquierda con el dígito seleccionado (en S, la primera, no salta).
 - **Guía al escribir**: mientras el cursor está en S, I, N o P, debajo de la casilla aparece una
   guía (estilo tooltip) con el nombre de esa letra y su escala de 5 a 1, con las palabras de la
   tabla ⓘ; en S, también los niveles del medidor S. La fila del dígito escrito (o sugerido, en S)
@@ -470,14 +473,24 @@ sugiere un intervalo de consulta, con un botón *Aplicar*.
 
 ### 4.12 Idiomas de la interfaz
 
-- **Idioma fuente: inglés.** **Traducción incluida: español.** Se pueden añadir más idiomas sin
-  tocar el código: la app detecta las traducciones instaladas y las ofrece en el selector (§9.4).
-- **Selector**: ⚙ → Radioescucha → *Idioma de la interfaz*: *English* (por defecto), *Español* o
-  *Automático* (el idioma del sistema, si hay traducción).
+- **Idioma fuente: inglés.** **Traducciones incluidas**: español, alemán, árabe, bengalí, chino
+  simplificado, francés, hindi, indonesio, italiano, portugués (base brasileña), ruso y urdu: los más
+  hablados del mundo por número total de hablantes, más el italiano. Se pueden añadir más idiomas: la app detecta las traducciones instaladas y las ofrece en el selector (§9.4).
+- **Selector**: ⚙ → Radioescucha → *Idioma de la interfaz*: *English* (por defecto), los demás idiomas o
+  *Automático* (el idioma del sistema; si no hay traducción, inglés). En el primer arranque se
+  toma el del sistema con la misma regla.
 - **Al cambiar el idioma**, un diálogo avisa de que el cambio se aplica al reiniciar, con
   **[Reiniciar ahora] [Más tarde]**. *Reiniciar ahora* comprueba antes que no haya cambios sin
   guardar ni una grabación en curso.
 - También se cargan las traducciones de Qt, para que los diálogos estándar salgan en el mismo idioma.
+  Qt no tiene hindi, bengalí, indonesio ni urdu: los botones estándar salen de nuestros `.ts`.
+- **Árabe y urdu** se muestran de derecha a izquierda; las casillas S I N P O, el dial, el
+  medidor S y la frecuencia mantienen su orden.
+- **Plurales**: hay dos formas (uno y otro número). En los idiomas con más, la segunda se redacta
+  para que valga con cualquier número (en ruso, *записей: 5*).
+- **Ortografía**: además de español e inglés se usa el diccionario del idioma de la interfaz si está
+  instalado. Sin él no se marca nada: en los idiomas con alfabeto latino se desactiva la revisión, y
+  en los demás se ignoran las palabras en otro alfabeto.
 - **No se traducen**:
   - Los datos del usuario: estaciones, comentarios e idiomas anotados.
   - Las abreviaturas técnicas: `UNID`, `SINPO`, `AM/FM/CW/LSB/USB`, `MW`, `49m`, y la `d` y la `z`
@@ -800,7 +813,7 @@ ejemplo del Anexo B, con reglas fijas para que sea consistente.
 **Ejemplo**
 
 ```
-RX session for February 1, 2026 from 2102 UTC
+RX session for February 1, 2026 from 2102 UTC, from Camagüey, Cuba
 
 Legend for the radios/antennas:
 
@@ -822,8 +835,9 @@ Legend for the radios/antennas:
 
 **Estructura**
 
-- Cada sesión empieza con una cabecera: `RX session for <fecha larga> from <HHMM> UTC`, con la fecha
-  de **inicio** de la sesión.
+- Cada sesión empieza con una cabecera: `RX session for <fecha larga> from <HHMM> UTC, from <ciudad>,
+  <país>`, con la fecha de **inicio** de la sesión y la ciudad y el país de su ubicación. Si falta
+  uno de los dos se escribe el otro; sin ninguno, la línea acaba en `UTC`.
 - Después va la leyenda de radios y antenas (ver reglas abajo).
 - Luego, cada banda: su nombre, un subrayado `===` del mismo largo y las escuchas, una por línea.
 - Hay una línea en blanco entre bandas y dos entre sesiones.
@@ -862,8 +876,8 @@ Los códigos se asignan por orden de primer uso en la sesión: el primer radio e
 **Opciones**
 
 - **Idioma de los textos fijos** (*RX session for…*, *Legend…*): **English** por defecto, o el de la
-  interfaz. En español: *"Sesión RX del 1 de febrero de 2026 desde las 2102 UTC"*. Los datos del
-  usuario no se traducen.
+  interfaz. En español: *"Sesión RX del 1 de febrero de 2026 a partir de las
+  2102 UTC, desde Camagüey, Cuba"*. Los datos del usuario no se traducen.
 - **Frecuencia nominal** (desactivada por defecto): redondea a kHz enteros y, si la frecuencia real
   es distinta, la añade al final: `5025 … (5024.850 kHz)`.
 - **Incluir adjuntos en cada línea** (desactivada por defecto): añade `[rec 0:42] [img]`.
@@ -959,7 +973,7 @@ swl-notes/
 ├── docker/               # Dockerfile (ubuntu:26.04 + herramientas) y build-deb.sh
 ├── debian/               # control, rules, changelog, copyright, install, manpages
 ├── data/                 # swl-notes.desktop, icono SVG, página de manual
-├── translations/         # swl-notes_es.ts (fuentes de traducción)
+├── translations/         # swl-notes_<idioma>.ts (fuentes de traducción)
 ├── mockup/               # mockups HTML y PNG
 ├── tests/
 └── src/swl_notes/
@@ -1135,7 +1149,9 @@ encuentran igual con la app instalada que con `make run`.
 
 1. Generar el `.ts` del nuevo idioma con `make i18n` (o copiar uno existente).
 2. Traducirlo con Qt Linguist (o en una plataforma como Weblate).
-3. Ejecutar `make`. La app detecta la nueva traducción y la ofrece en el selector.
+3. Añadir los textos de Human Text (`export/human_texts.py`), los nombres de antena iniciales
+   (`db/database.py`), el `.desktop` y la metainfo, y el código en `tests/test_translations.py`.
+4. Ejecutar `make`. La app detecta la nueva traducción y la ofrece en el selector.
 
 ### 9.5 Licencia
 
@@ -1183,7 +1199,8 @@ encuentran igual con la app instalada que con `make run`.
 
 ### 9.7 Windows
 
-Desde la versión 2.0.0 SWL Notes funciona en **Windows 10/11 x64** (plan y estado:
+Desde la versión 2.0.0 SWL Notes funciona en **Windows 10/11 x64**. Está **probada en uso real y
+funciona igual que la de Linux**, salvo las diferencias de abajo (plan y estado:
 `docs/windows-roadmap.md`).
 
 - **Paquetes**: instalador Inno Setup por usuario, sin permisos de administrador
@@ -1535,6 +1552,10 @@ Decisiones tomadas durante el diseño, en orden. La especificación anterior ya 
 | 71 | La versión se escribe solo en `__init__.py`; la construcción la pone en la página de manual, la metainfo y `debian/changelog` | §9.6 |
 | 72 | Cada commit sube la versión: revisión por correcciones y ajustes, menor por funciones, mayor por cambios que rompen (plataformas nuevas) | §9.6 |
 | 73 | Windows 10/11 x64 (2.0.0): instalador por usuario que se actualiza en su sitio y `.zip` portable, con Hamlib, ffmpeg y diccionario español incluidos | §9.7 |
+| 74 | La cabecera de Human Text termina con la ciudad y el país de la sesión | §6.4 |
+| 75 | Casillas SINPO: el dígito se selecciona al entrar; Retroceso en una casilla vacía vuelve a la anterior | §4.6 |
+| 76 | Versión de Windows probada en uso real: funciona igual que la de Linux | §9.7 |
+| 77 | Interfaz y Human Text en once idiomas más: los diez más hablados del mundo y el italiano; árabe y urdu de derecha a izquierda | §4.12 |
 
 ---
 

@@ -263,6 +263,54 @@ def test_sinpo_stored_value_is_shown_as_saved(qapp):
     assert [b.text() for b in field.boxes] == list("44344")
 
 
+def test_sinpo_boxes_select_on_focus_and_backspace_goes_left(qapp):
+    from PySide6.QtCore import QEvent, QPointF
+    from PySide6.QtGui import QKeyEvent, QMouseEvent
+
+    from swl_notes.ui.fields import SinpoField
+
+    def press(box, key, text=""):
+        for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+            qapp.sendEvent(box, QKeyEvent(kind, key, Qt.KeyboardModifier.NoModifier, text))
+
+    def click(box):
+        pos = QPointF(box.rect().center())
+        left, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+        box.setFocus(Qt.FocusReason.MouseFocusReason)
+        for kind, buttons in ((QEvent.Type.MouseButtonPress, left), (QEvent.Type.MouseButtonRelease, none)):
+            qapp.sendEvent(box, QMouseEvent(kind, pos, box.mapToGlobal(pos), left, buttons,
+                                            Qt.KeyboardModifier.NoModifier))
+        qapp.processEvents()
+
+    field = SinpoField()
+    field.show()
+    field.activateWindow()
+    qapp.processEvents()
+    s_box, i_box, n_box, p_box = field.boxes[:4]
+    field.set_value("44344")
+    click(i_box)
+    assert i_box.hasFocus() and i_box.selectedText() == "4"
+    press(i_box, Qt.Key.Key_2, "2")  # replaces the digit and moves on
+    assert i_box.text() == "2" and n_box.hasFocus() and n_box.selectedText() == "3"
+    p_box.setFocus()
+    assert p_box.selectedText() == "4"
+    press(p_box, Qt.Key.Key_Backspace, "\b")  # erases and stays
+    assert p_box.text() == "" and p_box.hasFocus()
+    press(p_box, Qt.Key.Key_Backspace, "\b")  # already empty: go left, digit kept and selected
+    assert n_box.hasFocus() and n_box.selectedText() == "3"
+    for box in (n_box, n_box, i_box, i_box, s_box, s_box):
+        assert box.hasFocus()
+        press(box, Qt.Key.Key_Backspace, "\b")
+    assert s_box.hasFocus() and field.value() is None  # nowhere to go from S
+    field.set_value("44344")
+    p_box.clear()
+    field.setReadOnly(True)
+    p_box.setFocus()
+    press(p_box, Qt.Key.Key_Backspace, "\b")
+    assert p_box.hasFocus()
+    field.hide_hint()
+
+
 def test_sinpo_help_has_itu_table_and_meter_levels(qapp):
     from swl_notes.ui.fields import SinpoField
 

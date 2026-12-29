@@ -10,21 +10,8 @@ from swl_notes.cat.levels import format_s_meter, s_units
 from swl_notes.domain.formats import format_khz, listened_text
 from swl_notes.export.common import one_line
 from swl_notes.export.data import Entry, ExportData
+from swl_notes.export.human_texts import MONTHS, TEXTS
 
-MONTHS = {
-    "en": ("January", "February", "March", "April", "May", "June", "July", "August", "September",
-           "October", "November", "December"),
-    "es": ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
-           "octubre", "noviembre", "diciembre"),
-}
-TEXTS = {
-    "en": {"header": "RX session for {month} {day}, {year} from {hhmm} UTC",
-           "legend": "Legend for the {what}:", "radios": "radios", "antennas": "antennas",
-           "both": "radios/antennas", "radio": "Radio: {name}", "antenna": "Antenna: {name}"},
-    "es": {"header": "Sesión RX del {day} de {month} de {year} desde las {hhmm} UTC",
-           "legend": "Leyenda de {what}:", "radios": "los radios", "antennas": "las antenas",
-           "both": "radios y antenas", "radio": "Radio: {name}", "antenna": "Antena: {name}"},
-}
 LANGUAGES = tuple(TEXTS)  # languages of the fixed texts; any other falls back to English
 
 
@@ -71,9 +58,12 @@ def _attachments_text(entry: Entry) -> str:
 def _session_block(entries: list[Entry], options: HumanOptions) -> list[str]:
     t = TEXTS.get(options.language, TEXTS["en"])
     months = MONTHS.get(options.language, MONTHS["en"])
-    started = entries[0].session.started_utc
-    lines = [t["header"].format(month=months[started.month - 1], day=started.day, year=started.year,
-                                hhmm=started.strftime("%H%M")), ""]
+    started, location = entries[0].session.started_utc, entries[0].location
+    header = t["header"].format(month=months[started.month - 1], day=started.day, year=started.year,
+                                hhmm=started.strftime("%H%M"))
+    if location and location.place:
+        header += t["place"].format(place=location.place)
+    lines = [header, ""]
     radios = _codes([e.radio for e in entries], "R")
     antennas = _codes([e.antenna for e in entries], "A")
     code_radios, code_antennas = len(radios) > 1, len(antennas) > 1

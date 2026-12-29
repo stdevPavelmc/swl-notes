@@ -91,7 +91,7 @@ class MainWindow(QMainWindow):
         self.book = StationBook(store)
         self.book_window: StationBookWindow | None = None
         self._last_saved_id: int | None = None  # "just saved": the panel is already blank for the next one
-        self.checker = SpellChecker(self.data_dir / PERSONAL_DICT_NAME)
+        self.checker = SpellChecker(self.data_dir / PERSONAL_DICT_NAME, ui_language=language)
         self.panel = ListeningPanel(self.checker)
         self.panel.region = store.itu_region
         self.tree = SessionTree(store, language)

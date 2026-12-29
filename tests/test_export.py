@@ -74,7 +74,7 @@ def test_human_text_matches_the_specification(log):
     store, _, (s1, _) = log
     text = to_human(collect(store, Scope(SESSION, session_id=s1)))
     assert text == (
-        "RX session for February 1, 2026 from 2102 UTC\n"
+        "RX session for February 1, 2026 from 2102 UTC, from Camagüey, Cuba\n"
         "\n"
         "Legend for the radios/antennas:\n"
         "\n"
@@ -101,11 +101,24 @@ def test_human_text_single_equipment_spanish_and_options(log):
     sessions = text.split("\n\n\n")
     assert len(sessions) == 2
     assert sessions[1].splitlines()[:3] == [
-        "Sesión RX del 3 de febrero de 2026 desde las 0010 UTC", "",
+        "Sesión RX del 3 de febrero de 2026 a partir de las 0010 UTC, desde Camagüey, Cuba", "",
         "Radio: Yaesu FT-991A · Antena: Hilo largo"]
     assert "7110 - 0025z - Radio Martí, Español\n" in sessions[1]
     assert ("5025 - 2118z - Radio Rebelde, Español [RB/AB] S7-9 SINPO: 34344 Noticiero / QSB lento "
             "[rec 0:42] [img] (5024.800 kHz)") in sessions[0]
+
+
+@pytest.mark.parametrize(("city", "country", "ending"), [
+    ("", "Cuba", "2102 UTC, from Cuba"), ("Camagüey", " ", "2102 UTC, from Camagüey"), ("", "", "2102 UTC")])
+def test_human_text_header_with_an_incomplete_location(log, city, country, ending):
+    store, _, (s1, _) = log
+    data = collect(store, Scope(SESSION, session_id=s1))
+    for e in data.entries:
+        e.location.city, e.location.country = city, country
+    assert to_human(data).splitlines()[0].endswith(ending)
+    for e in data.entries:
+        e.location = None
+    assert to_human(data).splitlines()[0].endswith("2102 UTC")
 
 
 def test_level_text_range_rule(log):

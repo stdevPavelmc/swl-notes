@@ -58,8 +58,9 @@ def _translations() -> str:
     languages = available_languages()
     if "es" not in languages:
         raise RuntimeError(f"no Spanish translation (found {languages})")
-    if not install_translations(QApplication.instance(), "es"):
-        raise RuntimeError("the Spanish translation did not load")
+    broken = [code for code in languages if not install_translations(QApplication.instance(), code)]
+    if broken:
+        raise RuntimeError(f"translations that did not load: {broken}")
     install_translations(QApplication.instance(), DEFAULT_LANGUAGE)
     return ", ".join(languages)
 
